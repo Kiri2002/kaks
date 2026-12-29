@@ -1,0 +1,178 @@
+# AGENT.md — working notes for AI agents
+
+This file records the objective, rules and current state of the Rust port. Read it at the
+start of every session and update it after each milestone.
+
+## Objective
+
+1. Port KaKs_Calculator 3.0 to **pure Rust**: no C/C++ code, no FFI, no C++ build step.
+   Prefer the standard library; add third-party crates only when clearly justified.
+2. Command-line tool only. There is no GUI.
+3. Deliver both a usable command-line tool and a reusable crate ("craft").
+4. The agent may commit and push directly to `origin main`.
+5. Work in milestones. After finishing each part: run the tests, commit, push, then
+   report what was done, **recommend the next step, and ask the user before continuing**.
+
+## Workspace and reference
+
+- Rust repository (this directory): <https://github.com/Kiri2002/kaks>.
+- C++ reference checkout used for formulas and golden output:
+  `../KaKs_Calculator-3.0` (<https://github.com/Kiri2002/KaKs_Calculator-3.0>).
+  If it is missing:
+
+  ```sh
+  git clone https://github.com/Kiri2002/KaKs_Calculator-3.0.git ../KaKs_Calculator-3.0
+  ```
+
+- Build the C++ reference programs:
+
+  ```sh
+  cd ../KaKs_Calculator-3.0/bin && make KaKs KnKs AXTConvertor ConPairs
+  ```
+
+- Original project and credit: <https://ngdc.cncb.ac.cn/biocode/tools/BT000001>.
+- Citation: Zhang Z. KaKs_Calculator 3.0: calculating selective pressure on coding and
+  non-coding sequences. *Genomics, Proteomics and Bioinformatics* (2022) 20(3):536–540.
+  <https://doi.org/10.1016/j.gpb.2021.12.002>.
+
+### Important C++ source files
+
+| File | Contents |
+| --- | --- |
+| `KaKs.cpp`, `KaKs_main.cpp` | CLI, AXT reading, validation, method dispatch |
+| `base.cpp`, `base.h` | genetic codes, sequences, GC, output formatting, Fisher test |
+| `NG86.cpp` | `NONE` and `NG` methods |
+| `LWL85.cpp`, `LPB93.cpp` | Li-series approximate methods (normal and modified) |
+| `GY94.cpp`, `YN00.cpp`, `MYN.cpp` | maximum-likelihood methods |
+| `MSMA.cpp` | model selection and model averaging; candidate models |
+| `KnKs.cpp` | non-coding-sequence calculations |
+| `AXTConvertor.cpp`, `ConcatenatePairs.cpp` | helper programs |
+
+## Non-negotiable rules
+
+- **Pure Rust only.** Never call, link or shell out to the C++ code from the Rust tool.
+  The C++ programs are used only during development to produce golden output.
+- **CLI only, no GUI.**
+- Keep the crate and the binary in the same package; expose calculations as public
+  library functions instead of duplicating logic in `main`.
+- Match the upstream output format, column order and float formatting on valid inputs.
+  Use `tests/data/*.kaks` golden files for byte-for-byte comparisons.
+- Correct, well-defined behaviour is more important than reproducing crashes or
+  undefined behaviour. Record intentional deviations in README.md.
+- Commit and push after every completed, tested milestone (`git push origin main`).
+- Do not commit `target/`, binaries generated from C++, or throw-away output files.
+
+## Milestone workflow
+
+1. Pick the next unchecked roadmap item below.
+2. Read the corresponding C++ code and formulas carefully. Note floating-point
+   operation order and formatting quirks.
+3. Implement it in Rust, preferably as a pure function that returns an `Estimate`.
+4. Build/run the C++ reference and add golden output to `tests/data/` when a new method
+   is added.
+5. Run `cargo fmt --check`, `cargo test`, and (when available)
+   `cargo clippy --all-targets -- -D warnings`.
+6. Update README.md's status table and the checklist in this file.
+7. `git add`, commit, push to `origin main`.
+8. Finish with a short report: what changed, how it was verified, the recommended next
+   step, and a question asking the user to confirm that next step.
+
+## Current roadmap
+
+- [x] Repository documentation (`README.md`, `AGENT.md`), `.gitignore`, crate scaffold
+- [x] AXT reader, pair normalisation (gap/stop removal), output formatter
+- [x] `NONE` method
+- [x] `NG` method
+- [ ] `LWL` (Li–Wu–Luo 1985)
+- [ ] `LPB` (Li 1993 / Pamilo–Bianchi 1993)
+- [ ] `MLWL` (modified LWL85)
+- [ ] `MLPB` (modified LPB93)
+- [ ] `GY` (Goldman–Yang 1994, HKY model)
+- [ ] `YN` (Yang–Nielsen 2000)
+- [ ] `MYN` (modified YN, Zhang et al. 2006)
+- [ ] `MS` model selection and `MA` model averaging; `-d` details output
+- [ ] Restore `MA` as the default method (currently `NG` is the temporary default)
+- [ ] `KnKs` for non-coding sequences
+- [ ] `AXTConvertor` and `ConPairs` (helper programs)
+- [ ] Rustdoc, library examples, CI, crates.io readiness
+
+## Architecture
+
+```text
+src/
+  lib.rs           re-exports the public API
+  main.rs          binary entry point; calls cli::run
+  cli.rs           argument parsing, file orchestration, console output
+  axt.rs           AXT record parser
+  seq.rs           pair validation/filtering, PairSeqs, GC content
+  genetic_code.rs  NCBI genetic code tables 1-33 and codon helpers
+  methods/         Estimate and method implementations (NG/NONE now)
+  output.rs        22-column header and row formatting
+  stats.rs         Fisher exact test, log-factorial, C++-compatible float formatting
+  constants.rs     NA and SMALL_VALUE sentinels
+```
+
+`Estimate` mirrors the C++ `Base` result fields: `ka`, `ks`, `s`, `n`, `sd`, `nd`,
+`snp`, `t`, `l`, `si`, `vi`, `kappa`, `gc`, `ln_l`, `aicc`, `akaike_weight`, `model`,
+`length`, `method`.
+
+## Behavioural details to preserve
+
+- **Output formatting** (`Base::parseOutput`):
+  - 22 tab-separated columns, header once at the top of the file.
+  - numbers use C++ `std::ostream` default formatting: 6 significant digits, general
+    format (like `printf("%g")` with precision 6), e.g. `1.44981e-19`, `1e-05`.
+  - `Ka`, `Ks`, `S-Sites`, `N-Sites`, `Divergence-Distance`, and (with `>`) `Syn-Subs`,
+    `Nonsyn-Subs` are `NA` when below `SMALLVALUE` (1e-6); `Ka/Ks` is `NA` if `Ks` is
+    small or either value is the `-1` sentinel.
+  - `ML-Score`, `AICc`, `Akaike-Weight` use `-1` as the NA sentinel; empty model strings
+    print as `NA`.
+  - `Fold-Sites` prints `L[0]:L[2]:L[4]`; `Fold-Syn-Subs` prints `Si[0]:Si[2]:Si[4]` when
+    non-zero, etc., with `KAPPA` initialized to six 1s.
+- **Pair filtering** (`KaKs::checkValid`): sequence is split into two equal halves after
+  concatenating sequence lines; each half must be a multiple of 3 nucleotides; codons
+  with a gap, an invalid base or a stop codon in either sequence are removed from both
+  sequences. `Length` is the number of nucleotides left in one sequence.
+- **GC** (`Base::getGCContent`): computed on the concatenation of both filtered
+  sequences; `GC[0]` is the whole-sequence GC and `GC[1..3]` are the three codon
+  positions. Output looks like `GC(1:2:3)`.
+- **NG/NONE** (`NG86.cpp`): per-codon site counting with a `stop/3` penalty, codon-pair
+  difference counting over replacement pathways, path averaging, and rescaling
+  `S`/`N` to the sequence length. `NG` applies `1 - 4p/3` Jukes–Cantor correction;
+  `NONE` does not. `t = (S*Ks + N*Ka)/(S + N)`.
+- **Fisher exact test** (`Base::fisher`): use the same log-factorial approximation and
+  two-tailed summation as the C++ code.
+- **Method order**: results are emitted in the C++ dispatch order, not in the order
+  options are given: `NONE`, `NG`, `LWL`, `MLWL`, `LPB`, `MLPB`, `GY`, `YN`, `MYN`,
+  `MS`, `MA`. `-m ALL` selects all except `NONE`.
+
+## Verification
+
+```sh
+cargo fmt --check
+cargo test
+cargo clippy --all-targets -- -D warnings   # if clippy is installed
+```
+
+Golden-output regeneration (from inside this repository, with the C++ reference
+available at `../KaKs_Calculator-3.0`):
+
+```sh
+cd ../KaKs_Calculator-3.0/bin && make KaKs
+./KaKs -i ../../kaks/tests/data/coding.axt -o ../../kaks/tests/data/coding.ng.kaks -m NG
+./KaKs -i ../../kaks/tests/data/coding.axt -o ../../kaks/tests/data/coding.none.kaks -m NONE
+```
+
+When adding a method, add a corresponding `<method>.kaks` golden file and a test that
+compares the Rust output byte-for-byte.
+
+## Known gaps / temporary decisions
+
+- The default method is temporarily `NG` because `MS`/`MA` are not ported yet. The
+  upstream default is `MA`; change it back once `MS`/`MA` work.
+- `-d` currently writes a header-only details file; it will contain per-model details
+  once `MS` is implemented.
+- ML methods and the Li-series methods are rejected as "not implemented" with an
+  explicit error.
+- The crate has no dependencies yet; keep it that way unless a dependency clearly
+  improves correctness or maintainability.
