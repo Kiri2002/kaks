@@ -24,15 +24,6 @@ const CODON: usize = 64;
 /// Size of the preallocated codon-by-codon matrices.
 const MATRIX_SIZE: usize = CODON * CODON;
 
-/// Sign helper matching the `SIGN(a,b)` macro in the reference.
-fn sign(a: f64, b: f64) -> f64 {
-    if b >= 0.0 {
-        a.abs()
-    } else {
-        -a.abs()
-    }
-}
-
 /// `min` matching the `min2(a,b)` macro of the reference.
 fn min2(a: f64, b: f64) -> f64 {
     if a < b {

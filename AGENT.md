@@ -109,7 +109,7 @@ start of every session and update it after each milestone.
 - [x] `MLWL` (modified LWL85)
 - [x] `MLPB` (modified LPB93)
 - [x] `GY` (Goldman–Yang 1994, HKY model)
-- [ ] `YN` (Yang–Nielsen 2000)
+- [x] `YN` (Yang–Nielsen 2000)
 - [ ] `MYN` (modified YN, Zhang et al. 2006)
 - [ ] `MS` model selection and `MA` model averaging; `-d` details output
 - [ ] Restore `MA` as the default method (currently `NG` is the temporary default)
@@ -134,10 +134,12 @@ src/
   knks.rs          KnKs port: non-coding HKY distance, optional coding Ks, runner
   seq.rs           pair validation/filtering, PairSeqs, GC content
   genetic_code.rs  NCBI genetic code tables 1-33 and codon helpers
+  eigen.rs         shared Householder/QL eigendecomposition used by GY and YN
   methods/         Estimate and method implementations
     ng86.rs        NONE, NG
     li.rs          LWL, LPB, MLWL, MLPB
-    gy/            GY-HKY: model, optimizer (BFGS), eigen routines, code tables
+    gy/            GY-HKY: model, optimizer (BFGS), codon rate-matrix eigen, code tables
+    yn.rs          YN: F3x4 frequencies, F84 distances, pathway counting, eigen
   output.rs        22-column header and row formatting
   stats.rs         Fisher exact test, log-factorial, C++-compatible float formatting
   constants.rs     NA and SMALL_VALUE sentinels
@@ -190,6 +192,18 @@ src/
   stop only under the internal GY table is rejected with a clear error instead of
   reproducing the C++ undefined behaviour. ML-Score is the negated minimised negative
   log-likelihood; Akaike-Weight is NA; the Method column is `GY-HKY`.
+- **YN** (`YN00.cpp`): Yang–Nielsen 2000. The implementation follows the PAML-derived
+  reference: F3x4 codon frequencies with stop codons removed and rescaled; kappa from
+  0-fold and fourfold third-position sites with F84; then up to 10 iterations updating
+  the 64-codon transition matrix `P = exp(Q t)`, pathway-weighted differences and F84
+  distances. It uses the selected NCBI genetic-code table. `S` and `N` are averaged
+  over both sequences; `snp` counts nucleotide differences; `sd`/`nd` are path-averaged.
+  F84 falls back HKY85 → K80 → JC69 with the reference thresholds and caps. Its
+  standard-error outputs are not part of the YN result and are omitted. The output uses
+  Method `YN`, `Fold-*` columns NA (L/Si/Vi stay zero), kappa pattern
+  `kappa:kappa:1:1:1:1`, ML-Score/AICc/Akaike-Weight/Model NA, and `t` recomputed as
+  `(S*Ks + N*Ka)/(S+N)`. A fresh YN state is used per pair, matching the reference,
+  which constructs a new `YN00` for each pair.
 - **Fisher exact test** (`Base::fisher`): use the same log-factorial approximation and
   two-tailed summation as the C++ code.
 - **axtconvertor** (`AXTConvertor.cpp`): auto-detect Clustal, PHYLIP, MSF, NEXUS and
@@ -248,12 +262,12 @@ compares the Rust output byte-for-byte.
   upstream default is `MA`; change it back once `MS`/`MA` work.
 - `-d` currently writes a header-only details file; it will contain per-model details
   once `MS` is implemented.
-- `YN`, `MYN`, `MS` and `MA` are rejected as "not implemented" with an explicit error.
+- `MYN`, `MS` and `MA` are rejected as "not implemented" with an explicit error.
 - The crate has no dependencies yet; keep it that way unless a dependency clearly
   improves correctness or maintainability.
 - All four required executables (`kaks`, `knks`, `axtconvertor`, `conpairs`) are now
-  present as lowercase binaries. The remaining gaps are the `kaks` methods `YN`, `MYN`,
-  `MS` and `MA`.
+  present as lowercase binaries. The remaining gaps are the `kaks` methods `MYN`, `MS`
+  and `MA`.
 
 ## Milestone log
 
@@ -288,3 +302,9 @@ compares the Rust output byte-for-byte.
   and the reference's fixed universal internal GY code row. Golden tests cover
   coding-file, numeric-rate and genetic-code-2 outputs. All tests, `cargo fmt` and
   `cargo clippy -D warnings` pass.
+- **2026-12-29** — Ported `YN` (Yang–Nielsen 2000) from `YN00.cpp`: F3x4 frequencies,
+  kappa estimation, F84 distance fallbacks, pathway-weighted synonymous/nonsynonymous
+  differences, and the iterated codon transition-probability matrix. Extracted the
+  shared Householder/QL eigendecomposition routines into `src/eigen.rs` for GY and YN.
+  Golden tests cover both standard and vertebrate mitochondrial genetic codes. All
+  tests, `cargo fmt` and `cargo clippy -D warnings` pass.

@@ -3,6 +3,7 @@
 mod gy;
 mod li;
 mod ng86;
+mod yn;
 
 pub(crate) use gy::Gy;
 
@@ -113,6 +114,7 @@ impl Method {
                 | Method::Mlwl
                 | Method::Mlpb
                 | Method::Gy
+                | Method::Yn
         )
     }
 }
@@ -240,6 +242,7 @@ pub fn calculate(pair: &PairSeqs, method: Method, code: GeneticCode) -> Result<E
         Method::Ng => Ok(ng86::ng(pair, code)),
         Method::Lwl | Method::Lpb | Method::Mlwl | Method::Mlpb => Ok(li::run(pair, code, method)),
         Method::Gy => gy::run(pair, code),
+        Method::Yn => yn::run(pair, code),
         other => Err(Error::Unsupported(format!(
             "method {} is not implemented yet",
             other.name()

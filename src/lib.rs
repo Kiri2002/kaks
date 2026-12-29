@@ -7,8 +7,8 @@
 //! Zhang and colleagues: <https://ngdc.cncb.ac.cn/biocode/tools/BT000001>.
 //!
 //! The crate is in an early stage: the `NONE`, `NG`, Li-series (`LWL`, `LPB`, `MLWL`,
-//! `MLPB`) and `GY` (Goldman–Yang, HKY) methods are implemented, and the remaining
-//! methods are being ported.
+//! `MLPB`), `GY` (Goldman–Yang, HKY) and `YN` (Yang–Nielsen) methods are implemented,
+//! and the remaining methods are being ported.
 //!
 //! # Example
 //!
@@ -31,6 +31,7 @@ pub mod axt_convertor;
 pub mod cli;
 pub mod concatenate_pairs;
 pub mod constants;
+mod eigen;
 pub mod error;
 pub mod genetic_code;
 pub mod knks;
