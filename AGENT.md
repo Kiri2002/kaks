@@ -117,7 +117,8 @@ start of every session and update it after each milestone.
 - [x] `axtconvertor` and `conpairs` binaries (ports of `AXTConvertor` and `ConPairs`)
 - [x] Rustdoc, library examples, CI, crates.io readiness
 - [x] Prepare `v0.1.0` release notes and annotated tag
-- [ ] Publish version 0.1.0 to crates.io (requires maintainer credentials)
+- [x] Publish version 0.1.0 to crates.io
+- [ ] Optionally create a GitHub Release page from `v0.1.0`
 - [ ] Optionally provide prebuilt binaries
 
 ## Architecture
@@ -309,9 +310,9 @@ compares the Rust output byte-for-byte.
   pair; full combined reference outputs are in `tests/data/coding*.msma.*`. The test
   profile uses `opt-level = 2` to keep `cargo test` practical while retaining debug
   assertions.
-- The crate metadata, docs, example, CI, package verification, release notes and
-  annotated `v0.1.0` tag are in place. Publishing to crates.io remains a maintainer
-  step.
+- Version `0.1.0` is published on crates.io and documented on docs.rs. The `v0.1.0`
+  annotated tag and release notes are in place. Optional follow-ups are a GitHub Release
+  page and prebuilt binaries.
 
 ## Milestone log
 
@@ -374,3 +375,7 @@ compares the Rust output byte-for-byte.
 - **2026-12-29** — Prepared the `v0.1.0` release: added `CHANGELOG.md`, updated release
   status, and created and pushed the annotated `v0.1.0` tag. CI run #1 passed all
   checks. Publishing to crates.io remains a maintainer step.
+- **2026-12-29** — Published `kaks` 0.1.0 to crates.io and verified the crate listing
+  (version, binaries, license, repository and docs.rs link). The crates.io API token was
+  supplied directly by the maintainer and used only as an ephemeral environment
+  variable; it is not stored in the repository.

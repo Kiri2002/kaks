@@ -1,6 +1,8 @@
 # kaks — Ka/Ks calculator in pure Rust
 
 [![CI](https://github.com/Kiri2002/kaks/actions/workflows/ci.yml/badge.svg)](https://github.com/Kiri2002/kaks/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/kaks.svg)](https://crates.io/crates/kaks)
+[![docs.rs](https://docs.rs/kaks/badge.svg)](https://docs.rs/kaks)
 
 A **pure-Rust** reimplementation of
 [KaKs_Calculator 3.0](https://ngdc.cncb.ac.cn/biocode/tools/BT000001), a command-line tool
@@ -60,6 +62,14 @@ targets the same four as separate binaries, with lowercase names:
 They are companions, not subcommands of `kaks`.
 
 ## Installation
+
+Install the four binaries from crates.io:
+
+```sh
+cargo install kaks
+```
+
+Or build from source:
 
 ```sh
 git clone https://github.com/Kiri2002/kaks.git
@@ -252,14 +262,16 @@ cd ../KaKs_Calculator-3.0/bin && make KaKs
 ./KaKs -i ../../kaks/tests/data/coding.single.axt -o ../../kaks/tests/data/coding.single.msma.kaks -d ../../kaks/tests/data/coding.single.msma.details -m MS -m MA
 ```
 
-## Roadmap
+## Release status
 
-Version `0.1.0` is tagged `v0.1.0` and its release notes are in
-[CHANGELOG.md](CHANGELOG.md). The crate is prepared for publication; publishing to
-crates.io requires maintainer credentials:
+Version `0.1.0` is published on [crates.io](https://crates.io/crates/kaks) and
+documented on [docs.rs](https://docs.rs/kaks). The annotated tag is `v0.1.0`, and the
+release notes are in [CHANGELOG.md](CHANGELOG.md).
 
-1. Publish version 0.1.0 to crates.io.
-2. Optionally provide prebuilt binaries.
+Optional follow-ups:
+
+1. Create a GitHub Release page from the `v0.1.0` tag.
+2. Provide prebuilt binaries.
 
 See [AGENT.md](AGENT.md) for the detailed porting plan and working rules.
 
