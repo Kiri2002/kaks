@@ -1,0 +1,156 @@
+//! End-to-end tests against golden output produced by the C++ reference.
+
+use std::fs;
+use std::path::PathBuf;
+use std::process::Command;
+
+fn data_path(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("data")
+        .join(name)
+}
+
+fn temp_output(test_name: &str) -> PathBuf {
+    std::env::temp_dir().join(format!("kaks-{test_name}-{}.kaks", std::process::id()))
+}
+
+fn run_with_method(method: &str, output: &PathBuf) -> std::process::Output {
+    run_with_method_and_extra(method, output, &[])
+}
+
+fn run_with_method_and_extra(
+    method: &str,
+    output: &PathBuf,
+    extra: &[&str],
+) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_kaks"))
+        .arg("-i")
+        .arg(data_path("coding.axt"))
+        .arg("-o")
+        .arg(output)
+        .arg("-m")
+        .arg(method)
+        .args(extra)
+        .output()
+        .expect("failed to run the kaks binary")
+}
+
+fn assert_golden(test_name: &str, method: &str, golden_file: &str) {
+    let output = temp_output(test_name);
+    let result = run_with_method(method, &output);
+    assert!(
+        result.status.success(),
+        "kaks failed: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+
+    let actual = fs::read_to_string(&output).expect("output file was not written");
+    let expected = fs::read_to_string(data_path(golden_file)).expect("missing golden file");
+    let _ = fs::remove_file(&output);
+    assert_eq!(actual, expected, "output differs from the C++ reference");
+}
+
+#[test]
+fn ng_matches_cpp_reference() {
+    assert_golden("ng", "NG", "coding.ng.kaks");
+}
+
+#[test]
+fn none_matches_cpp_reference() {
+    assert_golden("none", "NONE", "coding.none.kaks");
+}
+
+#[test]
+fn vertebrate_mitochondrial_code_matches_cpp_reference() {
+    let output = temp_output("code2");
+    let result = run_with_method_and_extra("NG", &output, &["-c", "2"]);
+    assert!(
+        result.status.success(),
+        "kaks failed: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let actual = fs::read_to_string(&output).expect("output file was not written");
+    let expected = fs::read_to_string(data_path("coding.code2.ng.kaks"))
+        .expect("missing golden file for genetic code 2");
+    let _ = fs::remove_file(&output);
+    assert_eq!(actual, expected, "output differs from the C++ reference");
+}
+
+#[test]
+fn default_method_temporarily_matches_ng() {
+    // AGENT.md: the default is NG until MS/MA are ported. Update this test when the
+    // default is switched back to MA.
+    let output = temp_output("default");
+    let result = Command::new(env!("CARGO_BIN_EXE_kaks"))
+        .arg("-i")
+        .arg(data_path("coding.axt"))
+        .arg("-o")
+        .arg(&output)
+        .output()
+        .expect("failed to run the kaks binary");
+    assert!(
+        result.status.success(),
+        "kaks failed: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let actual = fs::read_to_string(&output).expect("output file was not written");
+    let expected = fs::read_to_string(data_path("coding.ng.kaks")).unwrap();
+    let _ = fs::remove_file(&output);
+    assert_eq!(actual, expected);
+}
+
+#[test]
+fn unimplemented_method_fails_clearly() {
+    let output = temp_output("unsupported");
+    let result = run_with_method("GY", &output);
+    let _ = fs::remove_file(&output);
+    assert!(!result.status.success());
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(
+        stderr.contains("not implemented"),
+        "unexpected stderr: {stderr}"
+    );
+}
+
+#[test]
+fn methods_are_emitted_in_dispatch_order() {
+    let output = temp_output("order");
+    let result = Command::new(env!("CARGO_BIN_EXE_kaks"))
+        .arg("-i")
+        .arg(data_path("coding.axt"))
+        .arg("-o")
+        .arg(&output)
+        .arg("-m")
+        .arg("NG")
+        .arg("-m")
+        .arg("NONE")
+        .output()
+        .expect("failed to run the kaks binary");
+    assert!(result.status.success());
+
+    let text = fs::read_to_string(&output).expect("output file was not written");
+    let methods: Vec<&str> = text
+        .lines()
+        .skip(1)
+        .map(|line| line.split('\t').nth(1).expect("Method column"))
+        .collect();
+    let _ = fs::remove_file(&output);
+    assert_eq!(
+        methods,
+        vec!["NONE", "NG", "NONE", "NG", "NONE", "NG"],
+        "methods must follow the C++ dispatch order"
+    );
+}
+
+#[test]
+fn help_exits_successfully() {
+    let result = Command::new(env!("CARGO_BIN_EXE_kaks"))
+        .arg("-h")
+        .output()
+        .expect("failed to run the kaks binary");
+    assert!(result.status.success());
+    let stdout = String::from_utf8_lossy(&result.stdout);
+    assert!(stdout.contains("Usage: kaks"));
+    assert!(stdout.contains("KaKs_Calculator"));
+}

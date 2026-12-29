@@ -1,0 +1,20 @@
+[package]
+name = "kaks"
+version = "0.1.0"
+edition = "2021"
+description = "Pure-Rust port of KaKs_Calculator: calculate Ka, Ks and Ka/Ks from aligned coding sequences"
+license = "GPL-3.0-only"
+repository = "https://github.com/Kiri2002/kaks"
+readme = "README.md"
+keywords = ["bioinformatics", "kaks", "evolution", "selective-pressure"]
+categories = ["science", "command-line-utilities"]
+
+[lib]
+name = "kaks"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kaks"
+path = "src/main.rs"
+
+[dependencies]

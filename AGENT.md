@@ -62,6 +62,13 @@ start of every session and update it after each milestone.
 - Commit and push after every completed, tested milestone (`git push origin main`).
 - Do not commit `target/`, binaries generated from C++, or throw-away output files.
 
+## Git access
+
+- `origin` is <https://github.com/Kiri2002/kaks> (or the equivalent SSH URL when HTTPS
+  credentials are not configured in the workspace).
+- Never commit credentials or change the global git identity.
+- Push each tested milestone with `git push origin main`.
+
 ## Milestone workflow
 
 1. Pick the next unchecked roadmap item below.
@@ -176,3 +183,11 @@ compares the Rust output byte-for-byte.
   explicit error.
 - The crate has no dependencies yet; keep it that way unless a dependency clearly
   improves correctness or maintainability.
+
+## Milestone log
+
+- **2026-12-29** — Initial crate. Added AXT parsing, pair filtering, the 22-column output
+  formatter, Fisher exact test, C++-compatible float formatting, and the `NONE` and `NG`
+  methods. Golden tests compare the binary against the C++ reference for `NG`, `NONE`,
+  genetic code 2, method dispatch order and the temporary default. All tests, `cargo fmt`
+  and `cargo clippy -D warnings` pass.
