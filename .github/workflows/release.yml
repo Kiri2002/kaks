@@ -20,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.resolve.outputs.tag }}
+      version: ${{ steps.resolve.outputs.version }}
     steps:
       - name: Determine target tag
         id: resolve
@@ -37,10 +38,12 @@ jobs:
             echo "Invalid release tag: $tag" >&2
             exit 1
           fi
+          version="${tag#v}"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   build:
-    name: Build (${{ matrix.target }})
+    name: Build (${{ matrix.platform }})
     needs: prepare
     runs-on: ${{ matrix.os }}
     strategy:
@@ -49,10 +52,13 @@ jobs:
         include:
           - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
+            platform: linux-x86_64
           - os: windows-2022
             target: x86_64-pc-windows-msvc
+            platform: windows-x86_64
           - os: macos-15
             target: aarch64-apple-darwin
+            platform: macos-arm64
     steps:
       - uses: actions/checkout@v4
         with:
@@ -71,10 +77,11 @@ jobs:
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
           TARGET: ${{ matrix.target }}
+          PLATFORM: ${{ matrix.platform }}
         run: |
           set -euo pipefail
           version="${TAG#v}"
-          asset="kaks-${version}-${TARGET}.tar.gz"
+          asset="kaks-${version}-${PLATFORM}.tar.gz"
           rm -rf package dist
           mkdir -p package dist
           for bin in kaks knks axtconvertor conpairs; do
@@ -90,10 +97,11 @@ jobs:
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
           TARGET: ${{ matrix.target }}
+          PLATFORM: ${{ matrix.platform }}
         run: |
           $ErrorActionPreference = "Stop"
           $version = $env:TAG -replace '^v', ''
-          $asset = "kaks-$version-$($env:TARGET).zip"
+          $asset = "kaks-$version-$($env.PLATFORM).zip"
           Remove-Item -Recurse -Force package, dist -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force package, dist | Out-Null
           foreach ($bin in @('kaks', 'knks', 'axtconvertor', 'conpairs')) {
@@ -104,7 +112,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.target }}
+          name: kaks-${{ needs.prepare.outputs.version }}-${{ matrix.platform }}
           path: dist/*
           if-no-files-found: error
 

@@ -85,9 +85,12 @@ needed at present.
 
 The Release GitHub Actions workflow builds archives for:
 
-- Linux x86_64 (`x86_64-unknown-linux-gnu`)
-- Windows x86_64 (`x86_64-pc-windows-msvc`)
-- macOS Apple Silicon (`aarch64-apple-darwin`)
+- Linux x86_64 (`x86_64-unknown-linux-gnu`) →
+  `kaks-<version>-linux-x86_64.tar.gz`
+- Windows x86_64 (`x86_64-pc-windows-msvc`) →
+  `kaks-<version>-windows-x86_64.zip`
+- macOS Apple Silicon (`aarch64-apple-darwin`) →
+  `kaks-<version>-macos-arm64.tar.gz`
 
 Each archive contains the four binaries, `LICENSE`, `README.md`, and `CHANGELOG.md`;
 a `SHA256SUMS.txt` file is attached alongside the archives. Releases are created as

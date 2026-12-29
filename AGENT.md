@@ -294,6 +294,9 @@ The release workflow (`.github/workflows/release.yml`) is triggered by `v*` tags
 Windows x86_64 and Apple Silicon macOS, adds `SHA256SUMS.txt`, and creates a draft
 GitHub Release with the archives using the workflow `GITHUB_TOKEN` (`contents: write`).
 The archives contain the four binaries plus `LICENSE`, `README.md` and `CHANGELOG.md`.
+Archive names use `kaks-<version>-linux-x86_64.tar.gz`,
+`kaks-<version>-windows-x86_64.zip` and `kaks-<version>-macos-arm64.tar.gz`; Actions
+artifacts use `kaks-<version>-<platform>`.
 
 Golden-output regeneration (from inside this repository, with the C++ reference
 available at `../KaKs_Calculator-3.0`):
