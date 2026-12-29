@@ -141,11 +141,10 @@ jobs:
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
           TARGET: ${{ matrix.target }}
-          PLATFORM: ${{ matrix.platform }}
         run: |
           set -euo pipefail
           version="${TAG#v}"
-          asset="kaks-${version}-${PLATFORM}.tar.gz"
+          asset="kaks-${version}-${{ matrix.platform }}.tar.gz"
           rm -rf package dist
           mkdir -p package dist
           for bin in kaks knks axtconvertor conpairs; do
@@ -154,6 +153,7 @@ jobs:
           done
           cp LICENSE README.md CHANGELOG.md package/
           tar -czf "dist/${asset}" -C package .
+          test -f "dist/${asset}"
 
       - name: Package (Windows)
         if: runner.os == 'Windows'
@@ -161,11 +161,14 @@ jobs:
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
           TARGET: ${{ matrix.target }}
-          PLATFORM: ${{ matrix.platform }}
         run: |
           $ErrorActionPreference = "Stop"
           $version = $env:TAG -replace '^v', ''
-          $asset = "kaks-$version-$($env.PLATFORM).zip"
+          $platform = '${{ matrix.platform }}'
+          if ([string]::IsNullOrWhiteSpace($platform)) {
+            throw "matrix.platform is empty"
+          }
+          $asset = 'kaks-{0}-{1}.zip' -f $version, $platform
           Remove-Item -Recurse -Force package, dist -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force package, dist | Out-Null
           foreach ($bin in @('kaks', 'knks', 'axtconvertor', 'conpairs')) {
@@ -173,6 +176,9 @@ jobs:
           }
           Copy-Item LICENSE, README.md, CHANGELOG.md package/
           Compress-Archive -Path "package/*" -DestinationPath "dist/$asset"
+          if (-not (Test-Path -LiteralPath "dist/$asset")) {
+            throw "Expected package was not created: $asset"
+          }
 
       - name: Upload asset to draft release
         shell: bash
