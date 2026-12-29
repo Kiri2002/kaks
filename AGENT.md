@@ -114,7 +114,7 @@ start of every session and update it after each milestone.
 - [ ] `MS` model selection and `MA` model averaging; `-d` details output
 - [ ] Restore `MA` as the default method (currently `NG` is the temporary default)
 - [ ] `knks` binary (port of `KnKs`) for non-coding sequences
-- [ ] `axtconvertor` and `conpairs` binaries (ports of `AXTConvertor` and `ConPairs`)
+- [x] `axtconvertor` and `conpairs` binaries (ports of `AXTConvertor` and `ConPairs`)
 - [ ] Rustdoc, library examples, CI, crates.io readiness
 
 ## Architecture
@@ -122,9 +122,14 @@ start of every session and update it after each milestone.
 ```text
 src/
   lib.rs           re-exports the public API
-  main.rs          binary entry point; calls cli::run
+  main.rs          `kaks` entry point; calls cli::run
+  bin/
+    axtconvertor.rs  `axtconvertor` entry point
+    conpairs.rs      `conpairs` entry point
   cli.rs           argument parsing, file orchestration, console output
   axt.rs           AXT record parser
+  axt_convertor.rs AXTConvertor port: Clustal/MSF/NEXUS/PHYLIP/PIR -> AXT
+  concatenate_pairs.rs  ConPairs port
   seq.rs           pair validation/filtering, PairSeqs, GC content
   genetic_code.rs  NCBI genetic code tables 1-33 and codon helpers
   methods/         Estimate and method implementations
@@ -185,6 +190,19 @@ src/
   log-likelihood; Akaike-Weight is NA; the Method column is `GY-HKY`.
 - **Fisher exact test** (`Base::fisher`): use the same log-factorial approximation and
   two-tailed summation as the C++ code.
+- **axtconvertor** (`AXTConvertor.cpp`): auto-detect Clustal, PHYLIP, MSF, NEXUS and
+  PIR alignments in that order, then write every pairwise sequence combination as
+  `name_i&name_j`. Parser details to keep: trim removes spaces/control characters
+  anywhere; `isBlank` treats a line as blank when it has no alphanumeric characters;
+  `pushintoVector` merges sequences with the same name and removes a trailing
+  non-alphabetic character before trimming; Clustal retries after a leading space.
+  Intentional deviations: PHYLIP detection requires the dimension line to start with a
+  number (the reference scans for any digit and can misdetect PIR headers), NEXUS stops
+  at the `;` terminator even when `END;` follows (the reference's blank check skips
+  `;`), and out-of-bounds/EOF cases return errors instead of reading past the vector.
+- **conpairs** (`ConcatenatePairs.cpp`): read AXT pairs, split each record's
+  concatenated sequence at its midpoint, concatenate the first halves and the second
+  halves separately, and prefix the output with `Concatenate-<input filename>`.
 - **Method order**: results are emitted in the C++ dispatch order, not in the order
   options are given: `NONE`, `NG`, `LWL`, `MLWL`, `LPB`, `MLPB`, `GY`, `YN`, `MYN`,
   `MS`, `MA`. `-m ALL` selects all except `NONE`.
@@ -218,6 +236,8 @@ compares the Rust output byte-for-byte.
 - `YN`, `MYN`, `MS` and `MA` are rejected as "not implemented" with an explicit error.
 - The crate has no dependencies yet; keep it that way unless a dependency clearly
   improves correctness or maintainability.
+- `axtconvertor` and `conpairs` are ported; `knks` is the only missing executable of
+  the four-binary target.
 
 ## Milestone log
 
@@ -240,3 +260,8 @@ compares the Rust output byte-for-byte.
   contain the same four executables as upstream KaKs_Calculator, but lowercase
   (`kaks`, `knks`, `axtconvertor`, `conpairs`). These are separate binaries, not
   subcommands of `kaks`.
+- **2026-12-29** — Ported `axtconvertor` (AXTConvertor) and `conpairs` (ConPairs) from
+  the C++ helper programs. Added format fixtures and byte-for-byte golden tests for
+  Clustal, MSF, NEXUS, PHYLIP and PIR, plus ConPairs against `examples/coding.axt`,
+  and safe handling for parser edge cases that crash or fool the reference. All tests,
+  `cargo fmt` and `cargo clippy -D warnings` pass.

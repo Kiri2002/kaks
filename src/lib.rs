@@ -26,7 +26,9 @@
 //! ```
 
 pub mod axt;
+pub mod axt_convertor;
 pub mod cli;
+pub mod concatenate_pairs;
 pub mod constants;
 pub mod error;
 pub mod genetic_code;
