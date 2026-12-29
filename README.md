@@ -96,12 +96,11 @@ Each archive contains the four binaries, `LICENSE`, `README.md`, and `CHANGELOG.
 a `SHA256SUMS.txt` file is attached alongside the archives. Releases are created as
 drafts for review.
 
-GitHub Actions always wraps uploaded artifacts in a ZIP for download. The artifact
-named `kaks-<version>-linux-x86_64` therefore downloads as
-`kaks-0.1.1-linux-x86_64.zip`, which contains the actual
-`kaks-0.1.1-linux-x86_64.tar.gz`. Use the files attached to the draft Release (not the
-Actions summary artifacts) for the final downloads: Linux and macOS are `.tar.gz`,
-and Windows is `.zip`.
+The Actions artifacts contain the unpacked binaries and documentation; GitHub wraps
+every artifact in a ZIP for download, but no archive is nested inside it. The final
+archives are built in the release job and attached to the draft Release: Linux and
+macOS are `.tar.gz`, and Windows is `.zip`. Use the files attached to the draft Release
+(not the Actions summary artifacts) for final downloads.
 
 Tags matching `v*` trigger the workflow. The workflow can also be run from the Actions
 tab with a tag input, which allows rebuilding an existing tag without moving it. The

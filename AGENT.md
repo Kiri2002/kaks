@@ -297,8 +297,9 @@ The archives contain the four binaries plus `LICENSE`, `README.md` and `CHANGELO
 Archive names use `kaks-<version>-linux-x86_64.tar.gz`,
 `kaks-<version>-windows-x86_64.zip` and `kaks-<version>-macos-arm64.tar.gz`; Actions
 artifacts use `kaks-<version>-<platform>`.
-GitHub wraps downloaded Actions artifacts in a ZIP, so the Linux/macOS artifacts appear
-as a ZIP containing the `.tar.gz`; the draft Release assets are the final archives.
+GitHub wraps downloaded Actions artifacts in a ZIP. Build jobs upload only the unpacked
+binaries and documentation, so artifacts contain no nested archive; the release job
+creates the final Linux/macOS `.tar.gz` and Windows `.zip` assets.
 
 Golden-output regeneration (from inside this repository, with the C++ reference
 available at `../KaKs_Calculator-3.0`):
