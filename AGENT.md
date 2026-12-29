@@ -118,7 +118,8 @@ start of every session and update it after each milestone.
 - [x] Rustdoc, library examples, CI, crates.io readiness
 - [x] Prepare `v0.1.0` release notes and annotated tag
 - [x] Publish version 0.1.0 to crates.io
-- [ ] Optionally create a GitHub Release page from `v0.1.0`
+- [x] Publish version 0.1.1 with the corrected license
+- [ ] Optionally create a GitHub Release page from `v0.1.1`
 - [ ] Optionally provide prebuilt binaries
 
 ## Architecture
@@ -310,12 +311,12 @@ compares the Rust output byte-for-byte.
   pair; full combined reference outputs are in `tests/data/coding*.msma.*`. The test
   profile uses `opt-level = 2` to keep `cargo test` practical while retaining debug
   assertions.
-- Version `0.1.0` is published on crates.io and documented on docs.rs. The `v0.1.0`
+- Version `0.1.1` is published on crates.io and documented on docs.rs. The `v0.1.1`
   annotated tag and release notes are in place. Optional follow-ups are a GitHub Release
   page and prebuilt binaries.
-- The published crates.io `0.1.0` carries `GPL-3.0-only` metadata because published
-  version metadata is immutable. The repository license is corrected to
-  `GPL-3.0-or-later`; a `0.1.1` release is required to correct the crates.io listing.
+- The originally published `0.1.0` remains available with `GPL-3.0-only` metadata
+  because published version metadata is immutable; `0.1.1` carries
+  `GPL-3.0-or-later`.
 
 ## Milestone log
 
@@ -386,3 +387,5 @@ compares the Rust output byte-for-byte.
   `GPL-3.0-or-later` in `Cargo.toml`, README and changelog. The published crates.io
   `0.1.0` release still carries `GPL-3.0-only`; a `0.1.1` release is required to update
   the crates.io metadata.
+- **2026-12-29** — Released and published `kaks` 0.1.1 with `GPL-3.0-or-later` metadata.
+  The original `0.1.0` remains available with its `GPL-3.0-only` metadata.

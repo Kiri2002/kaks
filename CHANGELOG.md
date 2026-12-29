@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-29
+
 ### Changed
 
 - Corrected the project license metadata to GPL-3.0-or-later.

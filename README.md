@@ -264,13 +264,16 @@ cd ../KaKs_Calculator-3.0/bin && make KaKs
 
 ## Release status
 
-Version `0.1.0` is published on [crates.io](https://crates.io/crates/kaks) and
-documented on [docs.rs](https://docs.rs/kaks). The annotated tag is `v0.1.0`, and the
+Version `0.1.1` is published on [crates.io](https://crates.io/crates/kaks) and
+documented on [docs.rs](https://docs.rs/kaks). The annotated tag is `v0.1.1`, and the
 release notes are in [CHANGELOG.md](CHANGELOG.md).
+
+Version `0.1.1` corrects the license metadata to GPL-3.0-or-later. The initial `0.1.0`
+release remains available with its original GPL-3.0-only metadata.
 
 Optional follow-ups:
 
-1. Create a GitHub Release page from the `v0.1.0` tag.
+1. Create a GitHub Release page from the `v0.1.1` tag.
 2. Provide prebuilt binaries.
 
 See [AGENT.md](AGENT.md) for the detailed porting plan and working rules.
