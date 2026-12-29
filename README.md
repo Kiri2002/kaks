@@ -254,11 +254,12 @@ cd ../KaKs_Calculator-3.0/bin && make KaKs
 
 ## Roadmap
 
-The porting, documentation, examples, CI, and crates.io metadata are complete. The crate
-is ready for publication; remaining release steps require maintainer credentials:
+Version `0.1.0` is tagged `v0.1.0` and its release notes are in
+[CHANGELOG.md](CHANGELOG.md). The crate is prepared for publication; publishing to
+crates.io requires maintainer credentials:
 
 1. Publish version 0.1.0 to crates.io.
-2. Tag releases and optionally provide prebuilt binaries.
+2. Optionally provide prebuilt binaries.
 
 See [AGENT.md](AGENT.md) for the detailed porting plan and working rules.
 

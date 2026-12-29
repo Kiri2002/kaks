@@ -116,7 +116,9 @@ start of every session and update it after each milestone.
 - [x] `knks` binary (port of `KnKs`) for non-coding sequences
 - [x] `axtconvertor` and `conpairs` binaries (ports of `AXTConvertor` and `ConPairs`)
 - [x] Rustdoc, library examples, CI, crates.io readiness
-- [ ] Publish to crates.io and tag releases (requires maintainer credentials)
+- [x] Prepare `v0.1.0` release notes and annotated tag
+- [ ] Publish version 0.1.0 to crates.io (requires maintainer credentials)
+- [ ] Optionally provide prebuilt binaries
 
 ## Architecture
 
@@ -307,8 +309,9 @@ compares the Rust output byte-for-byte.
   pair; full combined reference outputs are in `tests/data/coding*.msma.*`. The test
   profile uses `opt-level = 2` to keep `cargo test` practical while retaining debug
   assertions.
-- The crate metadata, docs, example, CI and package verification are in place for a
-  crates.io release. Publishing and tagged releases require maintainer credentials.
+- The crate metadata, docs, example, CI, package verification, release notes and
+  annotated `v0.1.0` tag are in place. Publishing to crates.io remains a maintainer
+  step.
 
 ## Milestone log
 
@@ -368,3 +371,6 @@ compares the Rust output byte-for-byte.
   Actions CI workflow covering formatting, linting, tests, docs, release builds and
   package verification, and README CI/release documentation. The crate name `kaks` was
   available on crates.io when checked; publication itself remains a maintainer step.
+- **2026-12-29** — Prepared the `v0.1.0` release: added `CHANGELOG.md`, updated release
+  status, and created and pushed the annotated `v0.1.0` tag. CI run #1 passed all
+  checks. Publishing to crates.io remains a maintainer step.
