@@ -4,7 +4,6 @@ on:
   push:
     tags:
       - "v*"
-      - "build-v*"
   workflow_dispatch:
     inputs:
       tag:
@@ -32,7 +31,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             tag="$DISPATCH_TAG"
           else
-            tag="${GITHUB_REF_NAME#build-}"
+            tag="$GITHUB_REF_NAME"
           fi
           if [[ ! "$tag" =~ ^v[0-9] ]]; then
             echo "Invalid release tag: $tag" >&2

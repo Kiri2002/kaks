@@ -289,8 +289,7 @@ cargo package --allow-dirty --locked
 CI runs these checks (with a clean tree for `cargo package --locked`) on every push to
 `main` and on pull requests.
 
-The release workflow (`.github/workflows/release.yml`) is triggered by `v*` tags,
-`build-v*` tags (which build the existing `v*` tag after stripping `build-`), or
+The release workflow (`.github/workflows/release.yml`) is triggered by `v*` tags or
 `workflow_dispatch` with a tag input. It builds release archives for Linux x86_64,
 Windows x86_64 and Apple Silicon macOS, adds `SHA256SUMS.txt`, and creates a draft
 GitHub Release with the archives using the workflow `GITHUB_TOKEN` (`contents: write`).

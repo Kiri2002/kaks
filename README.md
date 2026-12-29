@@ -93,11 +93,9 @@ Each archive contains the four binaries, `LICENSE`, `README.md`, and `CHANGELOG.
 a `SHA256SUMS.txt` file is attached alongside the archives. Releases are created as
 drafts for review.
 
-Tags matching `v*` trigger the workflow. To rebuild an existing tag without moving it,
-push a trigger tag named `build-` followed by the release tag (for example
-`build-v0.1.1`); the workflow strips the prefix and builds the existing tag. The
-workflow can also be run from the Actions tab with a tag input. The macOS binaries are
-not code-signed or notarized.
+Tags matching `v*` trigger the workflow. The workflow can also be run from the Actions
+tab with a tag input, which allows rebuilding an existing tag without moving it. The
+macOS binaries are not code-signed or notarized.
 
 ## Command-line usage
 
