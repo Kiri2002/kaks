@@ -10,14 +10,21 @@ on:
         description: "Existing release tag to build (for example, v0.1.1)"
         required: true
         type: string
+      replace_draft:
+        description: "Replace an existing draft release for this tag"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
 
 jobs:
   prepare:
-    name: Resolve release tag
+    name: Prepare draft release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     outputs:
       tag: ${{ steps.resolve.outputs.tag }}
       version: ${{ steps.resolve.outputs.version }}
@@ -42,10 +49,67 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.resolve.outputs.tag }}
+
+      - name: Extract release notes from CHANGELOG
+        shell: bash
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          awk -v version="$version" '
+            index($0, "## [" version "]") == 1 { capture = 1; next }
+            capture && index($0, "## [") == 1 { exit }
+            capture { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            printf 'Release %s.\n' "$version" > release-notes.md
+          fi
+          {
+            printf 'Prebuilt binaries for Linux x64, Windows x64, and Apple Silicon macOS.\n\n'
+            printf 'Platform archives are added to this draft as soon as each build finishes.\n'
+            printf '`SHA256SUMS.txt` is added after all platform builds succeed.\n\n'
+            cat release-notes.md
+          } > release-notes.tmp
+          mv release-notes.tmp release-notes.md
+
+      - name: Create draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.resolve.outputs.tag }}
+          REPLACE_DRAFT: ${{ inputs.replace_draft }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            is_draft="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft')"
+            if [ "$is_draft" != "true" ]; then
+              echo "A published release already exists for $TAG" >&2
+              exit 1
+            fi
+            if [ "${REPLACE_DRAFT:-false}" != "true" ]; then
+              echo "A draft release already exists for $TAG; delete it or rerun with replace_draft enabled" >&2
+              exit 1
+            fi
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
+          fi
+          gh release create \
+            "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --draft \
+            --title "kaks ${TAG#v}" \
+            --notes-file release-notes.md
+
   build:
-    name: Build (${{ matrix.platform }})
+    name: Build and release (${{ matrix.platform }})
     needs: prepare
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -71,47 +135,56 @@ jobs:
       - name: Build release binaries
         run: cargo build --release --locked --target ${{ matrix.target }} --bins
 
-      - name: Stage build files (Unix)
+      - name: Package (Unix)
         if: runner.os != 'Windows'
         shell: bash
         env:
+          TAG: ${{ needs.prepare.outputs.tag }}
           TARGET: ${{ matrix.target }}
           PLATFORM: ${{ matrix.platform }}
         run: |
           set -euo pipefail
-          stage="staging/${PLATFORM}"
-          rm -rf "$stage"
-          mkdir -p "$stage"
+          version="${TAG#v}"
+          asset="kaks-${version}-${PLATFORM}.tar.gz"
+          rm -rf package dist
+          mkdir -p package dist
           for bin in kaks knks axtconvertor conpairs; do
-            cp "target/${TARGET}/release/${bin}" "$stage/"
-            chmod 0755 "$stage/${bin}"
+            cp "target/${TARGET}/release/${bin}" package/
+            chmod 0755 "package/${bin}"
           done
-          cp LICENSE README.md CHANGELOG.md "$stage/"
+          cp LICENSE README.md CHANGELOG.md package/
+          tar -czf "dist/${asset}" -C package .
 
-      - name: Stage build files (Windows)
+      - name: Package (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         env:
+          TAG: ${{ needs.prepare.outputs.tag }}
           TARGET: ${{ matrix.target }}
           PLATFORM: ${{ matrix.platform }}
         run: |
           $ErrorActionPreference = "Stop"
-          $stage = "staging/$($env:PLATFORM)"
-          Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
-          New-Item -ItemType Directory -Force $stage | Out-Null
+          $version = $env:TAG -replace '^v', ''
+          $asset = "kaks-$version-$($env.PLATFORM).zip"
+          Remove-Item -Recurse -Force package, dist -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force package, dist | Out-Null
           foreach ($bin in @('kaks', 'knks', 'axtconvertor', 'conpairs')) {
-            Copy-Item "target/$($env:TARGET)/release/$bin.exe" $stage/
+            Copy-Item "target/$($env:TARGET)/release/$bin.exe" package/
           }
-          Copy-Item LICENSE, README.md, CHANGELOG.md $stage/
+          Copy-Item LICENSE, README.md, CHANGELOG.md package/
+          Compress-Archive -Path "package/*" -DestinationPath "dist/$asset"
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: kaks-${{ needs.prepare.outputs.version }}-${{ matrix.platform }}
-          path: staging/${{ matrix.platform }}
-          if-no-files-found: error
+      - name: Upload asset to draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
 
-  release:
-    name: Draft GitHub Release
+  checksums:
+    name: Finalize checksums
     needs:
       - prepare
       - build
@@ -119,100 +192,24 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.prepare.outputs.tag }}
-
-      - uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-
-      - name: Build release archives
-        shell: bash
-        env:
-          TAG: ${{ needs.prepare.outputs.tag }}
-        run: |
-          set -euo pipefail
-          version="${TAG#v}"
-          rm -rf dist
-          mkdir -p dist
-          for platform in linux-x86_64 macos-arm64; do
-            root="artifacts/kaks-${version}-${platform}"
-            kaks_file="$(find "$root" -type f -name kaks | head -n 1)"
-            if [ -z "$kaks_file" ]; then
-              echo "Missing kaks binary for $platform" >&2
-              exit 1
-            fi
-            src="$(dirname "$kaks_file")"
-            for bin in kaks knks axtconvertor conpairs; do
-              test -f "$src/$bin"
-              chmod 0755 "$src/$bin"
-            done
-            for doc in LICENSE README.md CHANGELOG.md; do
-              test -f "$src/$doc"
-            done
-            tar -czf "dist/kaks-${version}-${platform}.tar.gz" -C "$src" .
-          done
-
-          root="artifacts/kaks-${version}-windows-x86_64"
-          kaks_file="$(find "$root" -type f -name kaks.exe | head -n 1)"
-          if [ -z "$kaks_file" ]; then
-            echo "Missing kaks.exe for windows-x86_64" >&2
-            exit 1
-          fi
-          src="$(dirname "$kaks_file")"
-          for bin in kaks knks axtconvertor conpairs; do
-            test -f "$src/$bin.exe"
-          done
-          for doc in LICENSE README.md CHANGELOG.md; do
-            test -f "$src/$doc"
-          done
-          dist_abs="$(pwd)/dist"
-          ( cd "$src" && zip -q -r "$dist_abs/kaks-${version}-windows-x86_64.zip" . )
-          ls -l dist
-
-      - name: Add checksums
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd dist
-          sha256sum * > SHA256SUMS.txt
-
-      - name: Extract release notes from CHANGELOG
-        shell: bash
-        env:
-          TAG: ${{ needs.prepare.outputs.tag }}
-        run: |
-          set -euo pipefail
-          version="${TAG#v}"
-          awk -v version="$version" '
-            index($0, "## [" version "]") == 1 { capture = 1; next }
-            capture && index($0, "## [") == 1 { exit }
-            capture { print }
-          ' CHANGELOG.md > release-notes.md
-          if [ ! -s release-notes.md ]; then
-            printf 'Release %s.\n' "$version" > release-notes.md
-          fi
-          {
-            printf 'Prebuilt binaries for Linux x64, Windows x64, and Apple Silicon macOS.\n\n'
-            cat release-notes.md
-          } > release-notes.tmp
-          mv release-notes.tmp release-notes.md
-
-      - name: Create draft release
+      - name: Download assets and upload SHA256SUMS.txt
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           set -euo pipefail
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "A release already exists for $TAG" >&2
-            exit 1
-          fi
-          gh release create "$TAG" dist/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --verify-tag \
-            --draft \
-            --title "kaks ${TAG#v}" \
-            --notes-file release-notes.md
+          version="${TAG#v}"
+          rm -rf dist
+          mkdir -p dist
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir dist --clobber \
+            --pattern 'kaks-*.tar.gz' --pattern 'kaks-*.zip'
+          for expected in \
+            "kaks-${version}-linux-x86_64.tar.gz" \
+            "kaks-${version}-windows-x86_64.zip" \
+            "kaks-${version}-macos-arm64.tar.gz"; do
+            test -f "dist/$expected" || { echo "Missing release asset: $expected" >&2; exit 1; }
+          done
+          ( cd dist && sha256sum kaks-* > SHA256SUMS.txt )
+          gh release upload "$TAG" dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+          cat dist/SHA256SUMS.txt

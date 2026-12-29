@@ -96,15 +96,16 @@ Each archive contains the four binaries, `LICENSE`, `README.md`, and `CHANGELOG.
 a `SHA256SUMS.txt` file is attached alongside the archives. Releases are created as
 drafts for review.
 
-The Actions artifacts contain the unpacked binaries and documentation; GitHub wraps
-every artifact in a ZIP for download, but no archive is nested inside it. The final
-archives are built in the release job and attached to the draft Release: Linux and
-macOS are `.tar.gz`, and Windows is `.zip`. Use the files attached to the draft Release
-(not the Actions summary artifacts) for final downloads.
+The workflow creates the draft Release first, then each platform build uploads its own
+archive to that draft as soon as the build finishes. Platform builds do not wait for
+one another; a final job adds `SHA256SUMS.txt` after all three succeed. No Actions
+artifacts are uploaded, so there is no nested archive transport ZIP.
 
 Tags matching `v*` trigger the workflow. The workflow can also be run from the Actions
-tab with a tag input, which allows rebuilding an existing tag without moving it. The
-macOS binaries are not code-signed or notarized.
+tab with a tag input, which allows rebuilding an existing tag without moving it. If a
+draft Release already exists for the tag, the workflow fails unless the
+`replace_draft` input is enabled; published releases are never replaced. The macOS
+binaries are not code-signed or notarized.
 
 ## Command-line usage
 

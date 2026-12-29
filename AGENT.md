@@ -290,16 +290,17 @@ CI runs these checks (with a clean tree for `cargo package --locked`) on every p
 `main` and on pull requests.
 
 The release workflow (`.github/workflows/release.yml`) is triggered by `v*` tags or
-`workflow_dispatch` with a tag input. It builds release archives for Linux x86_64,
-Windows x86_64 and Apple Silicon macOS, adds `SHA256SUMS.txt`, and creates a draft
-GitHub Release with the archives using the workflow `GITHUB_TOKEN` (`contents: write`).
-The archives contain the four binaries plus `LICENSE`, `README.md` and `CHANGELOG.md`.
-Archive names use `kaks-<version>-linux-x86_64.tar.gz`,
-`kaks-<version>-windows-x86_64.zip` and `kaks-<version>-macos-arm64.tar.gz`; Actions
-artifacts use `kaks-<version>-<platform>`.
-GitHub wraps downloaded Actions artifacts in a ZIP. Build jobs upload only the unpacked
-binaries and documentation, so artifacts contain no nested archive; the release job
-creates the final Linux/macOS `.tar.gz` and Windows `.zip` assets.
+`workflow_dispatch` with a tag input (plus an optional `replace_draft` input). It
+creates a draft GitHub Release, then builds Linux x86_64, Windows x86_64 and Apple
+Silicon macOS in parallel. Each platform uploads its final archive to the draft as soon
+as its own build finishes, without waiting for other platforms. A final job adds
+`SHA256SUMS.txt` after all builds succeed. The archives contain the four binaries plus
+`LICENSE`, `README.md` and `CHANGELOG.md`; archive names use
+`kaks-<version>-linux-x86_64.tar.gz`, `kaks-<version>-windows-x86_64.zip` and
+`kaks-<version>-macos-arm64.tar.gz`. No Actions artifacts are used, so downloaded
+files are not double-compressed. The workflow uses the workflow `GITHUB_TOKEN`
+(`contents: write`), never replaces a published release, and only replaces an
+existing draft when `replace_draft` is enabled.
 
 Golden-output regeneration (from inside this repository, with the C++ reference
 available at `../KaKs_Calculator-3.0`):
@@ -402,3 +403,7 @@ compares the Rust output byte-for-byte.
   the crates.io metadata.
 - **2026-12-29** — Released and published `kaks` 0.1.1 with `GPL-3.0-or-later` metadata.
   The original `0.1.0` remains available with its `GPL-3.0-only` metadata.
+- **2026-12-29** — Reworked the release workflow to create the draft Release first and
+  upload each platform archive directly to it as soon as that platform's build
+  finishes. Removed Actions artifacts (avoiding nested ZIP/TAR.GZ downloads), added a
+  final checksum job, and added an optional `replace_draft` input for manual dispatches.
