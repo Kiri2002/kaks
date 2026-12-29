@@ -6,9 +6,10 @@
 //! original methods, genetic code tables and output formats are credited to Zhang
 //! Zhang and colleagues: <https://ngdc.cncb.ac.cn/biocode/tools/BT000001>.
 //!
-//! The crate is in an early stage: the `NONE`, `NG`, Li-series (`LWL`, `LPB`, `MLWL`,
-//! `MLPB`), `GY` (Goldman–Yang, HKY), `YN` (Yang–Nielsen) and `MYN` (modified YN)
-//! methods are implemented, and the remaining methods are being ported.
+//! All methods of the reference tool are implemented: `NONE`, `NG`, the Li series
+//! (`LWL`, `LPB`, `MLWL`, `MLPB`), `GY` (Goldman–Yang, HKY), `YN` (Yang–Nielsen),
+//! `MYN` (modified YN), and `MS`/`MA` (model selection and averaging). The default
+//! method is `MA`, matching the reference.
 //!
 //! # Example
 //!

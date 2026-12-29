@@ -111,8 +111,8 @@ start of every session and update it after each milestone.
 - [x] `GY` (Goldman–Yang 1994, HKY model)
 - [x] `YN` (Yang–Nielsen 2000)
 - [x] `MYN` (modified YN, Zhang et al. 2006)
-- [ ] `MS` model selection and `MA` model averaging; `-d` details output
-- [ ] Restore `MA` as the default method (currently `NG` is the temporary default)
+- [x] `MS` model selection and `MA` model averaging; `-d` details output
+- [x] Restore `MA` as the default method
 - [x] `knks` binary (port of `KnKs`) for non-coding sequences
 - [x] `axtconvertor` and `conpairs` binaries (ports of `AXTConvertor` and `ConPairs`)
 - [ ] Rustdoc, library examples, CI, crates.io readiness
@@ -141,6 +141,7 @@ src/
     gy/            GY-HKY: model, optimizer (BFGS), codon rate-matrix eigen, code tables
     yn.rs          YN, plus shared F3x4, F84, site-count and transition-matrix helpers
     myn.rs         MYN: TN93 transition-rate estimation and Ka/Ks correction
+    msma.rs        MS/MA: 14-model selection, Akaike weights, parameter averaging
   output.rs        22-column header and row formatting
   stats.rs         Fisher exact test, log-factorial, C++-compatible float formatting
   constants.rs     NA and SMALL_VALUE sentinels
@@ -219,6 +220,22 @@ src/
   recomputed divergence distance. The scalar overall kappa computed by the reference is
   not used by MYN's overridden matrix and is not emitted. As with YN, each pair gets a
   fresh calculator.
+- **MS/MA** (`MSMA.cpp`): `MS` fits the 14 candidate GY models in the reference order
+  (`JC`, `F81`, `K2P`, `HKY`, `TNEF`, `TN`, `K3P`, `K3PUF`, `TIMEF`, `TIM`, `TVMEF`,
+  `TVM`, `SYM`, `GTR`) and selects the smallest AICc, using the first model on ties.
+  Akaike weights use the reference double-loop formula with the `>709`/`<-709` clamp
+  (replaced by `700`/`-700`). Details rows retain their AICc and model, and have the
+  computed Akaike weight; the selected `MS` row replaces the Method column with `MS`.
+  `MA` reuses the same 14 fits and averages `3 * GY.t`, omega, all 64 codon frequencies,
+  and the first five substitution rates using the reference indicator matrix
+  (K2P/HKY/TNEF/TN use rates 0–1; K3P/K3PUF/TIMEF/TIM use 0–3;
+  TVMEF/TVM/SYM/GTR use 0–4). A rate whose weight sum is below `1e-50` becomes 1. The
+  averaged parameters are evaluated once in a GY engine with `nkappa=5` and no
+  model-specific rate/frequency constraints; our implementation uses the GTR engine
+  for this unconstrained case, matching the reference's empty model name. MA output has
+  Method `MA`, AICc/Akaike-Weight/Model NA, and `t = blength/3`. `-d` writes 14 rows
+  per pair for MS/MA runs (including MA-only runs) and a header-only file otherwise.
+  The CLI computes the 14 fits once per pair when both MS and MA are selected.
 - **Fisher exact test** (`Base::fisher`): use the same log-factorial approximation and
   two-tailed summation as the C++ code.
 - **axtconvertor** (`AXTConvertor.cpp`): auto-detect Clustal, PHYLIP, MSF, NEXUS and
@@ -273,16 +290,17 @@ compares the Rust output byte-for-byte.
 
 ## Known gaps / temporary decisions
 
-- The default method is temporarily `NG` because `MS`/`MA` are not ported yet. The
-  upstream default is `MA`; change it back once `MS`/`MA` work.
-- `-d` currently writes a header-only details file; it will contain per-model details
-  once `MS` is implemented.
-- `MS` and `MA` are rejected as "not implemented" with an explicit error.
+- All `kaks` methods are implemented and `MA` is the default, matching upstream.
 - The crate has no dependencies yet; keep it that way unless a dependency clearly
   improves correctness or maintainability.
 - All four required executables (`kaks`, `knks`, `axtconvertor`, `conpairs`) are now
-  present as lowercase binaries. The remaining gaps are the `kaks` methods `MS` and
-  `MA`.
+  present as lowercase binaries.
+- MS/MA golden tests use `tests/data/coding.single.axt` because they fit 14 models per
+  pair; full combined reference outputs are in `tests/data/coding*.msma.*`. The test
+  profile uses `opt-level = 2` to keep `cargo test` practical while retaining debug
+  assertions.
+- Remaining work: Rustdoc, library examples, continuous integration and crates.io
+  readiness.
 
 ## Milestone log
 
@@ -329,3 +347,10 @@ compares the Rust output byte-for-byte.
   frequency, site-count, transition-matrix and F84 helpers for reuse. Golden tests
   cover both standard and vertebrate mitochondrial genetic codes. All tests,
   `cargo fmt` and `cargo clippy -D warnings` pass.
+- **2026-12-29** — Ported `MS` model selection and `MA` model averaging from
+  `MSMA.cpp`: 14-model GY fitting, AICc selection, reference Akaike weights, `-d`
+  candidate-model details, and parameter averaging evaluated through the GY engine.
+  Restored `MA` as the default method and made `-m ALL` usable. The CLI shares one
+  14-model fit per pair when MS and MA are both requested. Added MS/MA golden tests for
+  both genetic codes on a single-pair fixture, full combined reference outputs, and an
+  optimized test profile. All tests, `cargo fmt` and `cargo clippy -D warnings` pass.

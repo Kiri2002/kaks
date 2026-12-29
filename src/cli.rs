@@ -9,7 +9,7 @@ use std::time::Instant;
 use crate::axt::read_axt_file;
 use crate::error::Error;
 use crate::genetic_code::GeneticCode;
-use crate::methods::{calculate, Method, MethodSet};
+use crate::methods::{calculate, msma, Method, MethodSet};
 use crate::output::{format_row, header};
 use crate::seq::{normalize_pair, split_combined};
 
@@ -150,9 +150,8 @@ where
             ));
         }
         if cli.methods.is_empty() {
-            // Upstream defaults to MA. MA is not ported yet, so use NG temporarily;
-            // restore MA in this branch when MS/MA are implemented.
-            cli.methods.insert(Method::Ng);
+            // Upstream defaults to MA.
+            cli.methods.insert(Method::Ma);
         }
     }
 
@@ -200,7 +199,7 @@ where
         .collect();
     if !unsupported.is_empty() {
         return Err(Error::Unsupported(format!(
-            "method(s) {} not implemented yet; currently available: NONE, NG, LWL, LPB, MLWL, MLPB, GY, YN, MYN",
+            "method(s) {} not implemented yet; currently available: NONE, NG, LWL, LPB, MLWL, MLPB, GY, YN, MYN, MS, MA",
             unsupported.join(", ")
         )));
     }
@@ -231,8 +230,8 @@ where
     let mut writer = BufWriter::new(File::create(output)?);
     writer.write_all(header().as_bytes())?;
 
-    // Without MS there are no per-model details yet; still honour -d by creating a
-    // header-only file, as the reference does for non-MS runs.
+    // The details file is created for any run that requests -d. Without MS/MA it
+    // contains only the header, as in the reference.
     let mut detail_writer = match cli.detail.as_ref() {
         Some(path) => {
             let mut details = BufWriter::new(File::create(path)?);
@@ -260,9 +259,30 @@ where
             }
         };
 
+        let mut model_selection = None;
         for method in cli.methods.iter() {
-            let estimate = calculate(&pair, method, code)?;
+            let estimate = match method {
+                Method::Ms | Method::Ma => {
+                    if model_selection.is_none() {
+                        model_selection = Some(msma::select_models(&pair, code)?);
+                    }
+                    let selection = model_selection
+                        .as_ref()
+                        .expect("model selection is populated above");
+                    if method == Method::Ms {
+                        selection.ms_estimate()
+                    } else {
+                        selection.ma_estimate(&pair, code)?
+                    }
+                }
+                _ => calculate(&pair, method, code)?,
+            };
             writer.write_all(format_row(&record.name, &estimate).as_bytes())?;
+        }
+
+        if let (Some(selection), Some(details)) = (model_selection.as_ref(), detail_writer.as_mut())
+        {
+            details.write_all(selection.details(&record.name).as_bytes())?;
         }
 
         valid_pairs += 1;
@@ -317,10 +337,10 @@ pub fn help_text() -> String {
     help.push_str("  -o <file>    Output file for Ka/Ks results (required)\n");
     help.push_str(
         "  -m <method>  Method: NONE, NG, LWL, LPB, MLWL, MLPB, GY, YN, MYN, MS, MA, or ALL.\n\
-         \x20              May be repeated. Default: NG temporarily (upstream default: MA)\n",
+         \x20              May be repeated. Default: MA\n",
     );
     help.push_str("  -c <1-33>    Genetic code table (default 1 = Standard Code)\n");
-    help.push_str("  -d <file>    Details file for MS model selection (currently header-only)\n");
+    help.push_str("  -d <file>    Details file with all candidate models for MS/MA\n");
     help.push_str("  -h           Show this help\n");
     help.push_str("  --version    Show version\n\n");
 
@@ -334,9 +354,9 @@ pub fn help_text() -> String {
     help.push_str("  GY    Goldman & Yang (1994) Mol Biol Evol                     [available]\n");
     help.push_str("  YN    Yang & Nielsen (2000) Mol Biol Evol                     [available]\n");
     help.push_str("  MYN   Zhang, Li & Yu (2006) BMC Evol Biol                     [available]\n");
-    help.push_str("  MS    Zhang et al. (2006) model selection                     [planned]\n");
-    help.push_str("  MA    Zhang et al. (2006) model averaging                     [planned]\n");
-    help.push_str("  ALL   all methods above except NONE (needs every method available)\n\n");
+    help.push_str("  MS    Zhang et al. (2006) model selection                     [available]\n");
+    help.push_str("  MA    Zhang et al. (2006) model averaging                     [available]\n");
+    help.push_str("  ALL   all methods above except NONE\n\n");
 
     help.push_str("Genetic codes:\n");
     for id in 1..=33u8 {
@@ -376,9 +396,9 @@ mod tests {
     }
 
     #[test]
-    fn defaults_to_ng_temporarily() {
+    fn defaults_to_ma() {
         let cli = parse_args(args(&["-i", "in.axt", "-o", "out.kaks"])).unwrap();
-        assert_eq!(cli.methods.iter().collect::<Vec<_>>(), vec![Method::Ng]);
+        assert_eq!(cli.methods.iter().collect::<Vec<_>>(), vec![Method::Ma]);
     }
 
     #[test]

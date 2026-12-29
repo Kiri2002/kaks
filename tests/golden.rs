@@ -142,13 +142,11 @@ fn methods_with_mitochondrial_code_match_cpp_reference() {
 }
 
 #[test]
-fn default_method_temporarily_matches_ng() {
-    // AGENT.md: the default is NG until MS/MA are ported. Update this test when the
-    // default is switched back to MA.
+fn default_method_is_ma() {
     let output = temp_output("default");
     let result = Command::new(env!("CARGO_BIN_EXE_kaks"))
         .arg("-i")
-        .arg(data_path("coding.axt"))
+        .arg(data_path("coding.single.axt"))
         .arg("-o")
         .arg(&output)
         .output()
@@ -159,20 +157,27 @@ fn default_method_temporarily_matches_ng() {
         String::from_utf8_lossy(&result.stderr)
     );
     let actual = fs::read_to_string(&output).expect("output file was not written");
-    let expected = fs::read_to_string(data_path("coding.ng.kaks")).unwrap();
+    let golden = fs::read_to_string(data_path("coding.single.msma.kaks")).unwrap();
+    let mut expected = String::new();
+    for (index, line) in golden.lines().enumerate() {
+        if index == 0 || index == 2 {
+            expected.push_str(line);
+            expected.push('\n');
+        }
+    }
     let _ = fs::remove_file(&output);
     assert_eq!(actual, expected);
 }
 
 #[test]
-fn unimplemented_method_fails_clearly() {
+fn unknown_method_fails_clearly() {
     let output = temp_output("unsupported");
-    let result = run_with_method("MS", &output);
+    let result = run_with_method("BOGUS", &output);
     let _ = fs::remove_file(&output);
     assert!(!result.status.success());
     let stderr = String::from_utf8_lossy(&result.stderr);
     assert!(
-        stderr.contains("not implemented"),
+        stderr.contains("unknown method"),
         "unexpected stderr: {stderr}"
     );
 }

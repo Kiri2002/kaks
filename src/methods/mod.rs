@@ -2,6 +2,7 @@
 
 mod gy;
 mod li;
+pub(crate) mod msma;
 mod myn;
 mod ng86;
 mod yn;
@@ -117,6 +118,8 @@ impl Method {
                 | Method::Gy
                 | Method::Yn
                 | Method::Myn
+                | Method::Ms
+                | Method::Ma
         )
     }
 }
@@ -246,10 +249,14 @@ pub fn calculate(pair: &PairSeqs, method: Method, code: GeneticCode) -> Result<E
         Method::Gy => gy::run(pair, code),
         Method::Yn => yn::run(pair, code),
         Method::Myn => myn::run(pair, code),
-        other => Err(Error::Unsupported(format!(
-            "method {} is not implemented yet",
-            other.name()
-        ))),
+        Method::Ms => {
+            let selection = msma::select_models(pair, code)?;
+            Ok(selection.ms_estimate())
+        }
+        Method::Ma => {
+            let selection = msma::select_models(pair, code)?;
+            selection.ma_estimate(pair, code)
+        }
     }
 }
 
@@ -319,6 +326,9 @@ mod tests {
         assert!(Method::Mlwl.is_implemented());
         assert!(Method::Mlpb.is_implemented());
         assert!(Method::Gy.is_implemented());
-        assert!(!Method::Ma.is_implemented());
+        assert!(Method::Yn.is_implemented());
+        assert!(Method::Myn.is_implemented());
+        assert!(Method::Ms.is_implemented());
+        assert!(Method::Ma.is_implemented());
     }
 }

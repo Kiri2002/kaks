@@ -136,7 +136,68 @@ impl Gy {
         Ok(self.estimate(pair))
     }
 
-    fn new(model: &'static str, ncbi_code: GeneticCode) -> Result<Self, Error> {
+    /// Run one model with externally supplied final parameters, as MA does.
+    ///
+    /// The parameters are the model-averaged branch length (`blength`), the first
+    /// five substitution-rate parameters, and omega. Codon frequencies are supplied
+    /// separately. This does not optimise; it only evaluates the likelihood and
+    /// branch statistics for the averaged parameters.
+    pub(crate) fn calculate_averaged(
+        &mut self,
+        pair: &PairSeqs,
+        pi: [f64; CODON],
+        rates: [f64; 5],
+        omega: f64,
+        blength: f64,
+    ) -> Result<Estimate, Error> {
+        self.pi = pi;
+        self.preprocess(pair)?;
+
+        let mut x = [0.0f64; 7];
+        x[0] = blength;
+        for (index, rate) in rates.iter().enumerate() {
+            x[1 + index] = *rate;
+        }
+        x[6] = omega;
+
+        let lnl = self.lfun2dsdn(&x);
+        let stats = self.eigen_qc(true, blength);
+
+        self.ka = stats.dn;
+        self.ks = stats.ds;
+        self.s = stats.s;
+        self.n = self.ls_codons as f64 * 3.0 - stats.s;
+        self.sd = self.ks * self.s;
+        self.nd = self.ka * self.n;
+        let scale = (self.sd + self.nd) / self.snp;
+        self.sd /= scale;
+        self.nd /= scale;
+
+        self.ln_l = -lnl;
+        self.aicc = crate::constants::NA;
+        self.t = blength / 3.0;
+
+        Ok(self.estimate(pair))
+    }
+
+    /// Codon frequencies after the final likelihood evaluation.
+    pub(crate) fn frequencies(&self) -> &[f64; CODON] {
+        &self.pi
+    }
+
+    /// The six substitution-rate parameters after model-specific parsing.
+    pub(crate) fn rate_ratios(&self) -> [f64; 6] {
+        let mut rates = [0.0f64; 6];
+        rates.copy_from_slice(&self.kappa_rates[..6]);
+        rates
+    }
+
+    /// The final Ka/Ks ratio parameter.
+    pub(crate) fn omega(&self) -> f64 {
+        self.omega
+    }
+
+    pub(crate) fn new(model: &'static str, ncbi_code: GeneticCode) -> Result<Self, Error> {
         // The reference treats the NCBI number as an index into its own table and
         // falls back to the universal code for numbers above 12.
         let raw_index = ncbi_code.id() as usize - 1;
@@ -688,7 +749,7 @@ impl Gy {
         self.npatt = npatt0;
     }
 
-    fn estimate(&self, pair: &PairSeqs) -> Estimate {
+    pub(crate) fn estimate(&self, pair: &PairSeqs) -> Estimate {
         let method_name = format!("GY-{}", self.model);
         let mut estimate = initial_estimate(&method_name, pair);
 

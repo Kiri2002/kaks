@@ -18,3 +18,9 @@ name = "kaks"
 path = "src/main.rs"
 
 [dependencies]
+
+# MS/MA evaluate 14 maximum-likelihood codon models per sequence pair, so an
+# unoptimised test profile makes the golden tests impractically slow. Debug
+# assertions remain enabled.
+[profile.test]
+opt-level = 2
