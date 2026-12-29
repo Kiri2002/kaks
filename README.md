@@ -304,6 +304,7 @@ See [AGENT.md](AGENT.md) for the detailed porting plan and working rules.
 
 ## License
 
-This repository is distributed under the GNU General Public License v3.0; see
-[LICENSE](LICENSE). KaKs_Calculator itself is credited to its original authors and
-project page linked above.
+This repository is distributed under the GNU General Public License, version 3 or (at
+your option) any later version (GPL-3.0-or-later); see [LICENSE](LICENSE).
+KaKs_Calculator itself is credited to its original authors and project page linked
+above.

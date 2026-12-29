@@ -313,6 +313,9 @@ compares the Rust output byte-for-byte.
 - Version `0.1.0` is published on crates.io and documented on docs.rs. The `v0.1.0`
   annotated tag and release notes are in place. Optional follow-ups are a GitHub Release
   page and prebuilt binaries.
+- The published crates.io `0.1.0` carries `GPL-3.0-only` metadata because published
+  version metadata is immutable. The repository license is corrected to
+  `GPL-3.0-or-later`; a `0.1.1` release is required to correct the crates.io listing.
 
 ## Milestone log
 
@@ -379,3 +382,7 @@ compares the Rust output byte-for-byte.
   (version, binaries, license, repository and docs.rs link). The crates.io API token was
   supplied directly by the maintainer and used only as an ephemeral environment
   variable; it is not stored in the repository.
+- **2026-12-29** — Corrected the repository license declaration from `GPL-3.0-only` to
+  `GPL-3.0-or-later` in `Cargo.toml`, README and changelog. The published crates.io
+  `0.1.0` release still carries `GPL-3.0-only`; a `0.1.1` release is required to update
+  the crates.io metadata.
