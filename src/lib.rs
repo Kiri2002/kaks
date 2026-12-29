@@ -1,9 +1,10 @@
 //! `kaks` is a pure-Rust port of KaKs_Calculator 3.0.
 //!
-//! It provides a command-line tool and a library for estimating synonymous (`Ks`) and
-//! nonsynonymous (`Ka`) substitution rates from aligned coding sequences. The original
-//! methods, genetic code tables and output formats are credited to Zhang Zhang and
-//! colleagues: <https://ngdc.cncb.ac.cn/biocode/tools/BT000001>.
+//! It provides the four command-line tools of the original distribution (`kaks`,
+//! `knks`, `axtconvertor`, `conpairs`) and a library for estimating synonymous (`Ks`)
+//! and nonsynonymous (`Ka`) substitution rates from aligned coding sequences. The
+//! original methods, genetic code tables and output formats are credited to Zhang
+//! Zhang and colleagues: <https://ngdc.cncb.ac.cn/biocode/tools/BT000001>.
 //!
 //! The crate is in an early stage: the `NONE`, `NG`, Li-series (`LWL`, `LPB`, `MLWL`,
 //! `MLPB`) and `GY` (Goldman–Yang, HKY) methods are implemented, and the remaining
@@ -32,6 +33,7 @@ pub mod concatenate_pairs;
 pub mod constants;
 pub mod error;
 pub mod genetic_code;
+pub mod knks;
 pub mod methods;
 pub mod output;
 pub mod seq;

@@ -59,7 +59,7 @@ struct QcStats {
 }
 
 /// State for one GY94 maximum-likelihood calculation.
-struct Gy {
+pub(crate) struct Gy {
     model: &'static str,
     ncbi_code: GeneticCode,
     /// Genetic-code index used by the reference GY94 tables.
@@ -110,14 +110,54 @@ struct Gy {
 
 /// Run the command-line GY method (`GY-HKY`) on a validated pair.
 pub(crate) fn run(pair: &PairSeqs, code: GeneticCode) -> Result<Estimate, Error> {
-    let mut gy = Gy::new("HKY", code)?;
-    gy.preprocess(pair)?;
-    gy.pairwise_codon();
-    Ok(gy.into_estimate(pair))
+    let mut gy = Gy::new_hky(code, None)?;
+    gy.calculate(pair)
 }
 
 impl Gy {
+    /// Create a reusable HKY engine.
+    ///
+    /// `icode` overrides the internal PAML-style genetic-code row. The reference
+    /// `KnKs` program constructs its GY object before parsing `-c`, so its model
+    /// always uses row 0 while the selected NCBI code is used for sequence filtering
+    /// and frequency-presence flags. Passing `Some(0)` reproduces that behaviour.
+    pub(crate) fn new_hky(ncbi_code: GeneticCode, icode: Option<usize>) -> Result<Self, Error> {
+        match icode {
+            Some(index) => {
+                if index > 11 {
+                    return Err(Error::InvalidInput(format!(
+                        "invalid internal GY genetic-code index {index}"
+                    )));
+                }
+                Self::with_icode("HKY", ncbi_code, index)
+            }
+            None => Self::new("HKY", ncbi_code),
+        }
+    }
+
+    /// Run the model on a validated pair and return the updated estimates.
+    ///
+    /// The optimizer's random-number state intentionally persists between calls;
+    /// `KnKs` relies on reusing one engine across coding pairs.
+    pub(crate) fn calculate(&mut self, pair: &PairSeqs) -> Result<Estimate, Error> {
+        self.preprocess(pair)?;
+        self.pairwise_codon();
+        Ok(self.estimate(pair))
+    }
+
     fn new(model: &'static str, ncbi_code: GeneticCode) -> Result<Self, Error> {
+        // The reference treats the NCBI number as an index into its own table and
+        // falls back to the universal code for numbers above 12.
+        let raw_index = ncbi_code.id() as usize - 1;
+        let icode = if raw_index > 11 { 0 } else { raw_index };
+        Self::with_icode(model, ncbi_code, icode)
+    }
+
+    fn with_icode(
+        model: &'static str,
+        ncbi_code: GeneticCode,
+        icode: usize,
+    ) -> Result<Self, Error> {
         let nkappa = match model {
             "JC" | "F81" => 0,
             "K2P" | "HKY" => 1,
@@ -131,11 +171,6 @@ impl Gy {
                 )))
             }
         };
-
-        // The reference treats the NCBI number as an index into its own table and
-        // falls back to the universal code for numbers above 12.
-        let raw_index = ncbi_code.id() as usize - 1;
-        let icode = if raw_index > 11 { 0 } else { raw_index };
 
         Ok(Self {
             model,
@@ -662,7 +697,7 @@ impl Gy {
         self.npatt = npatt0;
     }
 
-    fn into_estimate(self, pair: &PairSeqs) -> Estimate {
+    fn estimate(&self, pair: &PairSeqs) -> Estimate {
         let method_name = format!("GY-{}", self.model);
         let mut estimate = initial_estimate(&method_name, pair);
 

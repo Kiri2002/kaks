@@ -113,7 +113,7 @@ start of every session and update it after each milestone.
 - [ ] `MYN` (modified YN, Zhang et al. 2006)
 - [ ] `MS` model selection and `MA` model averaging; `-d` details output
 - [ ] Restore `MA` as the default method (currently `NG` is the temporary default)
-- [ ] `knks` binary (port of `KnKs`) for non-coding sequences
+- [x] `knks` binary (port of `KnKs`) for non-coding sequences
 - [x] `axtconvertor` and `conpairs` binaries (ports of `AXTConvertor` and `ConPairs`)
 - [ ] Rustdoc, library examples, CI, crates.io readiness
 
@@ -126,10 +126,12 @@ src/
   bin/
     axtconvertor.rs  `axtconvertor` entry point
     conpairs.rs      `conpairs` entry point
+    knks.rs          `knks` entry point
   cli.rs           argument parsing, file orchestration, console output
   axt.rs           AXT record parser
   axt_convertor.rs AXTConvertor port: Clustal/MSF/NEXUS/PHYLIP/PIR -> AXT
   concatenate_pairs.rs  ConPairs port
+  knks.rs          KnKs port: non-coding HKY distance, optional coding Ks, runner
   seq.rs           pair validation/filtering, PairSeqs, GC content
   genetic_code.rs  NCBI genetic code tables 1-33 and codon helpers
   methods/         Estimate and method implementations
@@ -203,6 +205,19 @@ src/
 - **conpairs** (`ConcatenatePairs.cpp`): read AXT pairs, split each record's
   concatenated sequence at its midpoint, concatenate the first halves and the second
   halves separately, and prefix the output with `Concatenate-<input filename>`.
+- **knks** (`KnKs.cpp`): parse non-coding AXT pairs and calculate base frequencies,
+  transitions/transversions and the HKY distance. If `-j` is an AXT file, validate each
+  coding pair with the selected genetic code and infer `Ks` with the GY-HKY engine;
+  if `-j` is numeric, use that as `Ks` and emit `NA` for all CDS columns. `-d <file>`
+  writes the 22-column coding details. Reference quirks to preserve: the GY engine is
+  constructed once and its random state carries across coding pairs; the non-coding
+  `nc_GC` accumulator is not reset between pairs; and the internal GY genetic-code row
+  is fixed at 0 (universal) even when `-c` is supplied, while filtering and codon
+  frequency-presence flags use the selected NCBI code. The non-coding `Length` counts
+  only positions where both bases are valid after skipping gaps/unknowns. Invalid
+  coding pairs are skipped with a warning rather than emitting stale statistics. The
+  upstream help text describes `-d` as 0/1, but the actual parser takes a filename; the
+  Rust CLI follows the actual behavior.
 - **Method order**: results are emitted in the C++ dispatch order, not in the order
   options are given: `NONE`, `NG`, `LWL`, `MLWL`, `LPB`, `MLPB`, `GY`, `YN`, `MYN`,
   `MS`, `MA`. `-m ALL` selects all except `NONE`.
@@ -236,8 +251,9 @@ compares the Rust output byte-for-byte.
 - `YN`, `MYN`, `MS` and `MA` are rejected as "not implemented" with an explicit error.
 - The crate has no dependencies yet; keep it that way unless a dependency clearly
   improves correctness or maintainability.
-- `axtconvertor` and `conpairs` are ported; `knks` is the only missing executable of
-  the four-binary target.
+- All four required executables (`kaks`, `knks`, `axtconvertor`, `conpairs`) are now
+  present as lowercase binaries. The remaining gaps are the `kaks` methods `YN`, `MYN`,
+  `MS` and `MA`.
 
 ## Milestone log
 
@@ -265,3 +281,10 @@ compares the Rust output byte-for-byte.
   Clustal, MSF, NEXUS, PHYLIP and PIR, plus ConPairs against `examples/coding.axt`,
   and safe handling for parser edge cases that crash or fool the reference. All tests,
   `cargo fmt` and `cargo clippy -D warnings` pass.
+- **2026-12-29** — Ported the `knks` binary from `KnKs.cpp`: non-coding HKY distance,
+  numeric-rate and coding-file `Ks` modes, coding-details output and the stateful GY
+  inference path. Refactored the GY engine to be reusable so its RNG state carries
+  across pairs as in the reference. Reproduced the carried non-coding GC accumulator
+  and the reference's fixed universal internal GY code row. Golden tests cover
+  coding-file, numeric-rate and genetic-code-2 outputs. All tests, `cargo fmt` and
+  `cargo clippy -D warnings` pass.

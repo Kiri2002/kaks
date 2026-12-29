@@ -4,6 +4,8 @@ mod gy;
 mod li;
 mod ng86;
 
+pub(crate) use gy::Gy;
+
 use crate::constants::NA;
 use crate::error::Error;
 use crate::genetic_code::GeneticCode;
