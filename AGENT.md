@@ -7,7 +7,18 @@ start of every session and update it after each milestone.
 
 1. Port KaKs_Calculator 3.0 to **pure Rust**: no C/C++ code, no FFI, no C++ build step.
    Prefer the standard library; add third-party crates only when clearly justified.
-2. Command-line tool only. There is no GUI.
+2. Command-line tool only. There is no GUI. The installable package must contain the same
+   four executables as the original build, but all lowercase:
+
+   | Upstream executable | Our executable |
+   | --- | --- |
+   | `KaKs` | `kaks` |
+   | `KnKs` | `knks` |
+   | `AXTConvertor` | `axtconvertor` |
+   | `ConPairs` | `conpairs` |
+
+   These are four separate binaries, exactly like the upstream package — not extra
+   subcommands of `kaks`.
 3. Deliver both a usable command-line tool and a reusable crate ("craft").
 4. The agent may commit and push directly to `origin main`.
 5. Work in milestones. After finishing each part: run the tests, commit, push, then
@@ -61,6 +72,9 @@ start of every session and update it after each milestone.
   undefined behaviour. Record intentional deviations in README.md.
 - Commit and push after every completed, tested milestone (`git push origin main`).
 - Do not commit `target/`, binaries generated from C++, or throw-away output files.
+- The final release must expose exactly the four lowercase binaries listed in the
+  objective (`kaks`, `knks`, `axtconvertor`, `conpairs`). Use one shared library crate
+  and four small binary entry points.
 
 ## Git access
 
@@ -99,8 +113,8 @@ start of every session and update it after each milestone.
 - [ ] `MYN` (modified YN, Zhang et al. 2006)
 - [ ] `MS` model selection and `MA` model averaging; `-d` details output
 - [ ] Restore `MA` as the default method (currently `NG` is the temporary default)
-- [ ] `KnKs` for non-coding sequences
-- [ ] `AXTConvertor` and `ConPairs` (helper programs)
+- [ ] `knks` binary (port of `KnKs`) for non-coding sequences
+- [ ] `axtconvertor` and `conpairs` binaries (ports of `AXTConvertor` and `ConPairs`)
 - [ ] Rustdoc, library examples, CI, crates.io readiness
 
 ## Architecture
@@ -222,3 +236,7 @@ compares the Rust output byte-for-byte.
   eigen-decomposition, deterministic RNG, BFGS optimizer and line search. Golden tests
   for the standard code and genetic code 2 are byte-for-byte identical to the C++
   reference. All tests, `cargo fmt` and `cargo clippy -D warnings` pass.
+- **2026-12-29** — Recorded the binary-name requirement from the user: the package must
+  contain the same four executables as upstream KaKs_Calculator, but lowercase
+  (`kaks`, `knks`, `axtconvertor`, `conpairs`). These are separate binaries, not
+  subcommands of `kaks`.
