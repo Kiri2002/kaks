@@ -110,7 +110,7 @@ start of every session and update it after each milestone.
 - [x] `MLPB` (modified LPB93)
 - [x] `GY` (Goldman–Yang 1994, HKY model)
 - [x] `YN` (Yang–Nielsen 2000)
-- [ ] `MYN` (modified YN, Zhang et al. 2006)
+- [x] `MYN` (modified YN, Zhang et al. 2006)
 - [ ] `MS` model selection and `MA` model averaging; `-d` details output
 - [ ] Restore `MA` as the default method (currently `NG` is the temporary default)
 - [x] `knks` binary (port of `KnKs`) for non-coding sequences
@@ -134,12 +134,13 @@ src/
   knks.rs          KnKs port: non-coding HKY distance, optional coding Ks, runner
   seq.rs           pair validation/filtering, PairSeqs, GC content
   genetic_code.rs  NCBI genetic code tables 1-33 and codon helpers
-  eigen.rs         shared Householder/QL eigendecomposition used by GY and YN
+  eigen.rs         shared Householder/QL eigendecomposition used by GY, YN and MYN
   methods/         Estimate and method implementations
     ng86.rs        NONE, NG
     li.rs          LWL, LPB, MLWL, MLPB
     gy/            GY-HKY: model, optimizer (BFGS), codon rate-matrix eigen, code tables
-    yn.rs          YN: F3x4 frequencies, F84 distances, pathway counting, eigen
+    yn.rs          YN, plus shared F3x4, F84, site-count and transition-matrix helpers
+    myn.rs         MYN: TN93 transition-rate estimation and Ka/Ks correction
   output.rs        22-column header and row formatting
   stats.rs         Fisher exact test, log-factorial, C++-compatible float formatting
   constants.rs     NA and SMALL_VALUE sentinels
@@ -204,6 +205,20 @@ src/
   `kappa:kappa:1:1:1:1`, ML-Score/AICc/Akaike-Weight/Model NA, and `t` recomputed as
   `(S*Ks + N*Ka)/(S+N)`. A fresh YN state is used per pair, matching the reference,
   which constructs a new `YN00` for each pair.
+- **MYN** (`MYN.cpp`, a subclass of `YN00`): inherits YN's `Run` and F3x4 frequencies,
+  but estimates separate pyrimidine (`T<->C`, `kappatc`) and purine (`A<->G`, `kappaag`)
+  transition rates with a TN93 correction from 0-fold and fourfold sites. Failed
+  corrections use the reference default of 2; Ka/Ks TN93 corrections fall back to YN's
+  F84 routines. The separate rates are used in site counts and the codon transition
+  matrix. It iterates up to 100 rounds (tolerance `5e-8`) starting from `t=0.09` and
+  `omega=0.5`. Transition classes are counted separately; when every path passes
+  through a stop, `nts1=nts2=0.25` and `ntv` is 1.5 (two differences) or 2.5 (three).
+  `Sd`/`Nd` are stored before the optional `Sd>S`/`Nd>N` rescaling used for distance
+  correction, so the output can show the unscaled counts. The output uses Method `MYN`,
+  kappa pattern `kappatc:kappaag:1:1:1:1`, Fold/ML/AICc/Akaike-Weight/Model NA, and the
+  recomputed divergence distance. The scalar overall kappa computed by the reference is
+  not used by MYN's overridden matrix and is not emitted. As with YN, each pair gets a
+  fresh calculator.
 - **Fisher exact test** (`Base::fisher`): use the same log-factorial approximation and
   two-tailed summation as the C++ code.
 - **axtconvertor** (`AXTConvertor.cpp`): auto-detect Clustal, PHYLIP, MSF, NEXUS and
@@ -262,12 +277,12 @@ compares the Rust output byte-for-byte.
   upstream default is `MA`; change it back once `MS`/`MA` work.
 - `-d` currently writes a header-only details file; it will contain per-model details
   once `MS` is implemented.
-- `MYN`, `MS` and `MA` are rejected as "not implemented" with an explicit error.
+- `MS` and `MA` are rejected as "not implemented" with an explicit error.
 - The crate has no dependencies yet; keep it that way unless a dependency clearly
   improves correctness or maintainability.
 - All four required executables (`kaks`, `knks`, `axtconvertor`, `conpairs`) are now
-  present as lowercase binaries. The remaining gaps are the `kaks` methods `MYN`, `MS`
-  and `MA`.
+  present as lowercase binaries. The remaining gaps are the `kaks` methods `MS` and
+  `MA`.
 
 ## Milestone log
 
@@ -308,3 +323,9 @@ compares the Rust output byte-for-byte.
   shared Householder/QL eigendecomposition routines into `src/eigen.rs` for GY and YN.
   Golden tests cover both standard and vertebrate mitochondrial genetic codes. All
   tests, `cargo fmt` and `cargo clippy -D warnings` pass.
+- **2026-12-29** — Ported `MYN` (modified YN, Zhang et al. 2006) from `MYN.cpp`:
+  separate pyrimidine/purine transition rates, TN93 corrections with F84 fallback,
+  transition-class pathway counting, and the 100-round iteration. Extracted YN's
+  frequency, site-count, transition-matrix and F84 helpers for reuse. Golden tests
+  cover both standard and vertebrate mitochondrial genetic codes. All tests,
+  `cargo fmt` and `cargo clippy -D warnings` pass.

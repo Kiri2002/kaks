@@ -7,8 +7,8 @@
 //! Zhang and colleagues: <https://ngdc.cncb.ac.cn/biocode/tools/BT000001>.
 //!
 //! The crate is in an early stage: the `NONE`, `NG`, Li-series (`LWL`, `LPB`, `MLWL`,
-//! `MLPB`), `GY` (Goldman–Yang, HKY) and `YN` (Yang–Nielsen) methods are implemented,
-//! and the remaining methods are being ported.
+//! `MLPB`), `GY` (Goldman–Yang, HKY), `YN` (Yang–Nielsen) and `MYN` (modified YN)
+//! methods are implemented, and the remaining methods are being ported.
 //!
 //! # Example
 //!

@@ -200,7 +200,7 @@ where
         .collect();
     if !unsupported.is_empty() {
         return Err(Error::Unsupported(format!(
-            "method(s) {} not implemented yet; currently available: NONE, NG, LWL, LPB, MLWL, MLPB, GY, YN",
+            "method(s) {} not implemented yet; currently available: NONE, NG, LWL, LPB, MLWL, MLPB, GY, YN, MYN",
             unsupported.join(", ")
         )));
     }
@@ -333,7 +333,7 @@ pub fn help_text() -> String {
     help.push_str("  MLPB  Tzeng, Pan & Li (2004) Mol Biol Evol                    [available]\n");
     help.push_str("  GY    Goldman & Yang (1994) Mol Biol Evol                     [available]\n");
     help.push_str("  YN    Yang & Nielsen (2000) Mol Biol Evol                     [available]\n");
-    help.push_str("  MYN   Zhang, Li & Yu (2006) BMC Evol Biol                     [planned]\n");
+    help.push_str("  MYN   Zhang, Li & Yu (2006) BMC Evol Biol                     [available]\n");
     help.push_str("  MS    Zhang et al. (2006) model selection                     [planned]\n");
     help.push_str("  MA    Zhang et al. (2006) model averaging                     [planned]\n");
     help.push_str("  ALL   all methods above except NONE (needs every method available)\n\n");

@@ -15,8 +15,8 @@ use crate::seq::PairSeqs;
 
 use super::{initial_estimate, Estimate};
 
-const CODON: usize = 64;
-const MATRIX_SIZE: usize = CODON * CODON;
+pub(super) const CODON: usize = 64;
+pub(super) const MATRIX_SIZE: usize = CODON * CODON;
 const BY: [usize; 3] = [16, 4, 1];
 
 /// Run `YN` on a validated pair.
@@ -39,7 +39,7 @@ pub(crate) fn run(pair: &PairSeqs, code: GeneticCode) -> Result<Estimate, Error>
 }
 
 /// Codon index (0–63) at a codon boundary of a normalised sequence.
-fn codon_id(seq: &[u8], offset: usize) -> usize {
+pub(super) fn codon_id(seq: &[u8], offset: usize) -> usize {
     let first = base_index(seq[offset]).expect("normalised codons contain only ACGT(U)");
     let second = base_index(seq[offset + 1]).expect("normalised codons contain only ACGT(U)");
     let third = base_index(seq[offset + 2]).expect("normalised codons contain only ACGT(U)");
@@ -47,12 +47,12 @@ fn codon_id(seq: &[u8], offset: usize) -> usize {
 }
 
 /// The three base indices of a codon.
-fn codon_bases(id: usize) -> [usize; 3] {
+pub(super) fn codon_bases(id: usize) -> [usize; 3] {
     [id / 16, (id % 16) / 4, id % 4]
 }
 
 /// Return the smaller value, matching the C++ `min` macro's comparison order.
-fn min2(a: f64, b: f64) -> f64 {
+pub(super) fn min2(a: f64, b: f64) -> f64 {
     if a < b {
         a
     } else {
@@ -61,12 +61,128 @@ fn min2(a: f64, b: f64) -> f64 {
 }
 
 /// Return the larger value, matching the C++ `max` macro's comparison order.
-fn max2(a: f64, b: f64) -> f64 {
+pub(super) fn max2(a: f64, b: f64) -> f64 {
     if a > b {
         a
     } else {
         b
     }
+}
+
+/// F3x4 codon frequencies shared by YN and MYN (`YN00::getFreqency`).
+///
+/// Returns `(pi, pi_sqrt, npi0)`. `pi_sqrt` contains the square roots of the nonzero
+/// frequencies packed in codon order, as expected by `eigen_q_rev`.
+pub(super) fn f3x4_frequencies(
+    code: GeneticCode,
+    seq1: &[u8],
+    seq2: &[u8],
+) -> ([f64; CODON], [f64; CODON], usize) {
+    let mut f12pos = [0.0f64; 12];
+
+    for i in 0..seq1.len() {
+        let b1 = base_index(seq1[i]).expect("normalised sequences contain only ACGT(U)");
+        let b2 = base_index(seq2[i]).expect("normalised sequences contain only ACGT(U)");
+        f12pos[(i % 3) * 4 + b1] += 1.0;
+        f12pos[(i % 3) * 4 + b2] += 1.0;
+    }
+    let divisor = ((seq1.len() + seq2.len()) / 3) as f64;
+    for value in &mut f12pos {
+        *value /= divisor;
+    }
+
+    let mut pi = [0.0f64; CODON];
+    let mut fstop = 0.0;
+    for i in 0..CODON {
+        let mut value = f12pos[i / 16] * f12pos[4 + (i % 16) / 4] * f12pos[8 + i % 4];
+        if code.table()[i] == STOP {
+            fstop += value;
+            value = 0.0;
+        }
+        pi[i] = value;
+    }
+    for value in &mut pi {
+        *value /= 1.0 - fstop;
+    }
+
+    let mut pi_sqrt = [0.0f64; CODON];
+    let mut nonzero = 0usize;
+    for value in &pi {
+        if *value != 0.0 {
+            pi_sqrt[nonzero] = value.sqrt();
+            nonzero += 1;
+        }
+    }
+    (pi, pi_sqrt, CODON - nonzero)
+}
+
+/// Build the 0-fold and fourfold F matrices and total site counts used for kappa.
+///
+/// This is the shared part of `YN00::GetKappa` and `MYN::GetKappa`. The returned
+/// matrices have not yet been normalised by the total site counts.
+pub(super) fn degenerate_site_counts(
+    code: GeneticCode,
+    seq1: &[u8],
+    seq2: &[u8],
+) -> ([[f64; 16]; 2], [f64; 2]) {
+    let mut f = [[0.0f64; 16]; 2];
+
+    for h in (0..seq1.len()).step_by(3) {
+        let c = [codon_id(seq1, h), codon_id(seq2, h)];
+        let aa = [code.table()[c[0]], code.table()[c[1]]];
+        let b = [codon_bases(c[0]), codon_bases(c[1])];
+
+        // Find non-degenerate sites.
+        for pos in 0..3 {
+            let mut nondeg = 0u32;
+            for k in 0..2 {
+                let mut synonymous = false;
+                for i in 0..4 {
+                    if i != b[k][pos] {
+                        let id =
+                            c[k] as isize + (i as isize - b[k][pos] as isize) * BY[pos] as isize;
+                        if code.table()[id as usize] == aa[k] {
+                            synonymous = true;
+                            break;
+                        }
+                    }
+                }
+                if !synonymous {
+                    nondeg += 1;
+                }
+            }
+            if nondeg == 2 {
+                f[0][b[0][pos] * 4 + b[1][pos]] += 0.5;
+                f[0][b[1][pos] * 4 + b[0][pos]] += 0.5;
+            }
+        }
+
+        // Find fourfold degenerate sites at the third codon position.
+        let mut fourdeg = 0u32;
+        for k in 0..2 {
+            let base_codon = c[k] - b[k][2];
+            let mut j = 0usize;
+            while j < 4 {
+                if j != b[k][2] && code.table()[base_codon + j] != aa[k] {
+                    break;
+                }
+                j += 1;
+            }
+            if aa[0] == aa[1] && j == 4 {
+                fourdeg += 1;
+            }
+        }
+        if fourdeg == 2 {
+            f[1][b[0][2] * 4 + b[1][2]] += 0.5;
+            f[1][b[1][2] * 4 + b[0][2]] += 0.5;
+        }
+    }
+
+    let mut s = [0.0f64; 2];
+    for k in 0..2 {
+        s[k] = f[k].iter().sum();
+    }
+    (f, s)
 }
 
 struct Yn {
@@ -123,103 +239,19 @@ impl Yn {
 
     /// `YN00::getFreqency`: F3x4 codon frequencies, with stop codons removed.
     fn get_frequency(&mut self, seq1: &[u8], seq2: &[u8]) {
-        let mut f12pos = [0.0f64; 12];
-
-        for i in 0..seq1.len() {
-            let b1 = base_index(seq1[i]).expect("normalised sequences contain only ACGT(U)");
-            let b2 = base_index(seq2[i]).expect("normalised sequences contain only ACGT(U)");
-            f12pos[(i % 3) * 4 + b1] += 1.0;
-            f12pos[(i % 3) * 4 + b2] += 1.0;
-        }
-        let divisor = ((seq1.len() + seq2.len()) / 3) as f64;
-        for value in &mut f12pos {
-            *value /= divisor;
-        }
-
-        let mut fstop = 0.0;
-        for i in 0..CODON {
-            let mut value = f12pos[i / 16] * f12pos[4 + (i % 16) / 4] * f12pos[8 + i % 4];
-            if self.code.table()[i] == STOP {
-                fstop += value;
-                value = 0.0;
-            }
-            self.pi[i] = value;
-        }
-        for value in &mut self.pi {
-            *value /= 1.0 - fstop;
-        }
-
-        let mut nonzero = 0usize;
-        for i in 0..CODON {
-            if self.pi[i] != 0.0 {
-                self.pi_sqrt[nonzero] = self.pi[i].sqrt();
-                nonzero += 1;
-            }
-        }
-        self.npi0 = CODON - nonzero;
+        let (pi, pi_sqrt, npi0) = f3x4_frequencies(self.code, seq1, seq2);
+        self.pi = pi;
+        self.pi_sqrt = pi_sqrt;
+        self.npi0 = npi0;
     }
 
     /// `YN00::GetKappa`: estimate kappa from 0-fold and fourfold degenerate sites.
     fn get_kappa(&mut self, seq1: &[u8], seq2: &[u8]) {
-        let mut f = [[0.0f64; 16]; 2];
-
-        for h in (0..seq1.len()).step_by(3) {
-            let c = [codon_id(seq1, h), codon_id(seq2, h)];
-            let aa = [self.code.table()[c[0]], self.code.table()[c[1]]];
-            let b = [codon_bases(c[0]), codon_bases(c[1])];
-
-            // Find non-degenerate sites.
-            for pos in 0..3 {
-                let mut nondeg = 0u32;
-                for k in 0..2 {
-                    let mut synonymous = false;
-                    for i in 0..4 {
-                        if i != b[k][pos] {
-                            let id = c[k] as isize
-                                + (i as isize - b[k][pos] as isize) * BY[pos] as isize;
-                            if self.code.table()[id as usize] == aa[k] {
-                                synonymous = true;
-                                break;
-                            }
-                        }
-                    }
-                    if !synonymous {
-                        nondeg += 1;
-                    }
-                }
-                if nondeg == 2 {
-                    f[0][b[0][pos] * 4 + b[1][pos]] += 0.5;
-                    f[0][b[1][pos] * 4 + b[0][pos]] += 0.5;
-                }
-            }
-
-            // Find fourfold degenerate sites at the third codon position.
-            let mut fourdeg = 0u32;
-            for k in 0..2 {
-                let base_codon = c[k] - b[k][2];
-                let mut j = 0usize;
-                while j < 4 {
-                    if j != b[k][2] && self.code.table()[base_codon + j] != aa[k] {
-                        break;
-                    }
-                    j += 1;
-                }
-                if aa[0] == aa[1] && j == 4 {
-                    fourdeg += 1;
-                }
-            }
-            if fourdeg == 2 {
-                f[1][b[0][2] * 4 + b[1][2]] += 0.5;
-                f[1][b[1][2] * 4 + b[0][2]] += 0.5;
-            }
-        }
-
-        let mut s = [0.0f64; 2];
+        let (mut f, s) = degenerate_site_counts(self.code, seq1, seq2);
         let mut wk = [0.0f64; 2];
         let mut ka = [-1.0f64; 2];
 
         for k in 0..2 {
-            s[k] = f[k].iter().sum();
             if s[k] <= 0.0 {
                 wk[k] = 0.0;
                 continue;
@@ -337,132 +369,22 @@ impl Yn {
 
     /// `YN00::GetPMatCodon`: transition-probability matrix `exp(Q * t)`.
     fn get_p_mat_codon(&self, p: &mut [f64; MATRIX_SIZE]) {
-        let mut u = [0.0f64; MATRIX_SIZE];
-        let mut v = [0.0f64; MATRIX_SIZE];
-        let mut root = [0.0f64; MATRIX_SIZE];
-
-        p.fill(0.0);
-        u.fill(0.0);
-        v.fill(0.0);
-        root.fill(0.0);
-
-        for i in 0..CODON {
-            for j in 0..i {
-                let from = codon_bases(i);
-                let to = codon_bases(j);
-                let aa = [self.code.table()[i], self.code.table()[j]];
-                if aa[0] == STOP || aa[1] == STOP {
-                    continue;
-                }
-
-                let mut ndiff = 0usize;
-                let mut pos = 0usize;
-                for k in 0..3 {
-                    if from[k] != to[k] {
-                        ndiff += 1;
-                        pos = k;
-                    }
-                }
-                if ndiff == 1 {
-                    let mut value = 1.0;
-                    let sum = from[pos] + to[pos];
-                    if (sum as isize - 1) * (sum as isize - 5) == 0 {
-                        value *= self.kappa;
-                    }
-                    if aa[0] != aa[1] {
-                        value *= self.omega;
-                    }
-                    p[i * CODON + j] = value;
-                    p[j * CODON + i] = value;
-                }
-            }
-        }
-
-        for i in 0..CODON {
-            for j in 0..CODON {
-                p[i * CODON + j] *= self.pi[j];
-            }
-        }
-
-        let mut mr = 0.0;
-        for i in 0..CODON {
-            let row_sum: f64 = p[i * CODON..i * CODON + CODON].iter().sum();
-            p[i * CODON + i] = -row_sum;
-            mr -= self.pi[i] * p[i * CODON + i];
-        }
-
-        eigen_q_rev(
-            p,
+        transition_matrix(
+            self.code,
             &self.pi,
             &self.pi_sqrt,
-            CODON,
             self.npi0,
-            &mut root,
-            &mut u,
-            &mut v,
+            self.kappa,
+            self.kappa,
+            self.omega,
+            self.t,
+            p,
         );
-        for value in &mut root[..CODON] {
-            *value /= mr;
-        }
-        pm_at_uv_root(p, self.t, CODON, &u, &v, &root);
     }
 
     /// `YN00::CountSites`: synonymous/nonsynonymous site counts and base frequencies.
     fn count_sites(&self, seq: &[u8]) -> (f64, f64, [f64; 4], [f64; 4]) {
-        let mut s_tot = 0.0;
-        let mut n_tot = 0.0;
-        let mut fb_s = [0.0f64; 4];
-        let mut fb_n = [0.0f64; 4];
-
-        for h in (0..seq.len()).step_by(3) {
-            let c0 = codon_id(seq, h);
-            let aa0 = self.code.table()[c0];
-            let b = codon_bases(c0);
-            let mut s = 0.0;
-            let mut n = 0.0;
-
-            for j in 0..3 {
-                for k in 0..4 {
-                    if k == b[j] {
-                        continue;
-                    }
-                    let c1 = (c0 as isize + (k as isize - b[j] as isize) * BY[j] as isize) as usize;
-                    let aa1 = self.code.table()[c1];
-                    if aa1 == STOP {
-                        continue;
-                    }
-                    let mut r = self.pi[c1];
-                    let sum = k + b[j];
-                    if sum == 1 || sum == 5 {
-                        r *= self.kappa;
-                    }
-                    if aa0 == aa1 {
-                        s += r;
-                        fb_s[b[j]] += r;
-                    } else {
-                        n += r;
-                        fb_n[b[j]] += r;
-                    }
-                }
-            }
-            s_tot += s;
-            n_tot += n;
-        }
-
-        let scale = seq.len() as f64 / (s_tot + n_tot);
-        s_tot *= scale;
-        n_tot *= scale;
-
-        let sum_s: f64 = fb_s.iter().sum();
-        for value in &mut fb_s {
-            *value /= sum_s;
-        }
-        let sum_n: f64 = fb_n.iter().sum();
-        for value in &mut fb_n {
-            *value /= sum_n;
-        }
-
-        (s_tot, n_tot, fb_s, fb_n)
+        site_counts(self.code, &self.pi, self.kappa, self.kappa, seq)
     }
 
     /// `YN00::CountDiffs`: pathway-weighted synonymous/nonsynonymous differences.
@@ -622,6 +544,154 @@ impl Yn {
     }
 }
 
+/// Count synonymous and nonsynonymous sites and the base frequencies of each class.
+///
+/// `YN00` uses the same kappa for both transition classes; `MYN` supplies separate
+/// pyrimidine (`kappa_tc`) and purine (`kappa_ag`) rates.
+pub(super) fn site_counts(
+    code: GeneticCode,
+    pi: &[f64; CODON],
+    kappa_tc: f64,
+    kappa_ag: f64,
+    seq: &[u8],
+) -> (f64, f64, [f64; 4], [f64; 4]) {
+    let mut s_tot = 0.0;
+    let mut n_tot = 0.0;
+    let mut fb_s = [0.0f64; 4];
+    let mut fb_n = [0.0f64; 4];
+
+    for h in (0..seq.len()).step_by(3) {
+        let c0 = codon_id(seq, h);
+        let aa0 = code.table()[c0];
+        let b = codon_bases(c0);
+        let mut s = 0.0;
+        let mut n = 0.0;
+
+        for j in 0..3 {
+            for k in 0..4 {
+                if k == b[j] {
+                    continue;
+                }
+                let c1 = (c0 as isize + (k as isize - b[j] as isize) * BY[j] as isize) as usize;
+                let aa1 = code.table()[c1];
+                if aa1 == STOP {
+                    continue;
+                }
+                let mut r = pi[c1];
+                let sum = k + b[j];
+                if sum == 1 {
+                    r *= kappa_tc;
+                } else if sum == 5 {
+                    r *= kappa_ag;
+                }
+                if aa0 == aa1 {
+                    s += r;
+                    fb_s[b[j]] += r;
+                } else {
+                    n += r;
+                    fb_n[b[j]] += r;
+                }
+            }
+        }
+        s_tot += s;
+        n_tot += n;
+    }
+
+    let scale = seq.len() as f64 / (s_tot + n_tot);
+    s_tot *= scale;
+    n_tot *= scale;
+
+    let sum_s: f64 = fb_s.iter().sum();
+    for value in &mut fb_s {
+        *value /= sum_s;
+    }
+    let sum_n: f64 = fb_n.iter().sum();
+    for value in &mut fb_n {
+        *value /= sum_n;
+    }
+
+    (s_tot, n_tot, fb_s, fb_n)
+}
+
+/// Build the codon transition-probability matrix `exp(Q * t)`.
+///
+/// `YN00` uses the same kappa for both transition classes; `MYN` supplies separate
+/// pyrimidine (`kappa_tc`) and purine (`kappa_ag`) rates.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn transition_matrix(
+    code: GeneticCode,
+    pi: &[f64; CODON],
+    pi_sqrt: &[f64; CODON],
+    npi0: usize,
+    kappa_tc: f64,
+    kappa_ag: f64,
+    omega: f64,
+    t: f64,
+    p: &mut [f64; MATRIX_SIZE],
+) {
+    let mut u = [0.0f64; MATRIX_SIZE];
+    let mut v = [0.0f64; MATRIX_SIZE];
+    let mut root = [0.0f64; MATRIX_SIZE];
+
+    p.fill(0.0);
+    u.fill(0.0);
+    v.fill(0.0);
+    root.fill(0.0);
+
+    for i in 0..CODON {
+        for j in 0..i {
+            let from = codon_bases(i);
+            let to = codon_bases(j);
+            let aa = [code.table()[i], code.table()[j]];
+            if aa[0] == STOP || aa[1] == STOP {
+                continue;
+            }
+
+            let mut ndiff = 0usize;
+            let mut pos = 0usize;
+            for k in 0..3 {
+                if from[k] != to[k] {
+                    ndiff += 1;
+                    pos = k;
+                }
+            }
+            if ndiff == 1 {
+                let mut value = 1.0;
+                let sum = from[pos] + to[pos];
+                if sum == 1 {
+                    value *= kappa_tc;
+                } else if sum == 5 {
+                    value *= kappa_ag;
+                }
+                if aa[0] != aa[1] {
+                    value *= omega;
+                }
+                p[i * CODON + j] = value;
+                p[j * CODON + i] = value;
+            }
+        }
+    }
+
+    for i in 0..CODON {
+        for j in 0..CODON {
+            p[i * CODON + j] *= pi[j];
+        }
+    }
+
+    let mut mr = 0.0;
+    for i in 0..CODON {
+        let row_sum: f64 = p[i * CODON..i * CODON + CODON].iter().sum();
+        p[i * CODON + i] = -row_sum;
+        mr -= pi[i] * p[i * CODON + i];
+    }
+
+    eigen_q_rev(p, pi, pi_sqrt, CODON, npi0, &mut root, &mut u, &mut v);
+    for value in &mut root[..CODON] {
+        *value /= mr;
+    }
+    pm_at_uv_root(p, t, CODON, &u, &v, &root);
+}
+
 struct DiffCounts {
     sdts: f64,
     sdtv: f64,
@@ -637,7 +707,7 @@ struct DiffCounts {
 /// reference's standard-error outputs are not needed by YN and are intentionally
 /// omitted. `SEt` in the C++ code only guards standard-error assignments and never
 /// changes `k_HKY` or `t`.
-fn distance_f84(n: f64, p: f64, q: f64, pi4: &[f64; 4]) -> (f64, Option<f64>) {
+pub(super) fn distance_f84(n: f64, p: f64, q: f64, pi4: &[f64; 4]) -> (f64, Option<f64>) {
     let mut fail_f84 = false;
     let mut fail_k80 = false;
     let max_kappa = 2.0;
