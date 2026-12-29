@@ -90,10 +90,10 @@ start of every session and update it after each milestone.
 - [x] AXT reader, pair normalisation (gap/stop removal), output formatter
 - [x] `NONE` method
 - [x] `NG` method
-- [ ] `LWL` (Li–Wu–Luo 1985)
-- [ ] `LPB` (Li 1993 / Pamilo–Bianchi 1993)
-- [ ] `MLWL` (modified LWL85)
-- [ ] `MLPB` (modified LPB93)
+- [x] `LWL` (Li–Wu–Luo 1985)
+- [x] `LPB` (Li 1993 / Pamilo–Bianchi 1993)
+- [x] `MLWL` (modified LWL85)
+- [x] `MLPB` (modified LPB93)
 - [ ] `GY` (Goldman–Yang 1994, HKY model)
 - [ ] `YN` (Yang–Nielsen 2000)
 - [ ] `MYN` (modified YN, Zhang et al. 2006)
@@ -147,6 +147,13 @@ src/
   difference counting over replacement pathways, path averaging, and rescaling
   `S`/`N` to the sequence length. `NG` applies `1 - 4p/3` Jukes–Cantor correction;
   `NONE` does not. `t = (S*Ks + N*Ka)/(S + N)`.
+- **Li series** (`LWL85.cpp`, `LPB93.cpp`): count `L[0]`, `L[2]`, `L[4]` codon-fold
+  sites and path-averaged transition/transversion counts (`Si`, `Vi`). `LWL85` uses a
+  simple transition rule (including the special CGA/AGA and CGG/AGG first-position
+  handling); `MLWL`/`MLPB` use the Tzeng et al. (2004) rule with Ile/Met and Arg special
+  cases. `MLWL` additionally uses kappa-dependent `S`/`N` formulas; `LPB`/`MLPB` use
+  the LPB Ka/Ks formulas. Note the hardcoded Ile/Arg codon cases are independent of the
+  selected genetic code, as in the reference.
 - **Fisher exact test** (`Base::fisher`): use the same log-factorial approximation and
   two-tailed summation as the C++ code.
 - **Method order**: results are emitted in the C++ dispatch order, not in the order
@@ -191,3 +198,8 @@ compares the Rust output byte-for-byte.
   methods. Golden tests compare the binary against the C++ reference for `NG`, `NONE`,
   genetic code 2, method dispatch order and the temporary default. All tests, `cargo fmt`
   and `cargo clippy -D warnings` pass.
+- **2026-12-29** — Ported the Li-series methods `LWL`, `LPB`, `MLWL` and `MLPB` from
+  `LWL85.cpp` and `LPB93.cpp`, including the LWL85 special CGA/AGA and CGG/AGG handling,
+  the Tzeng et al. modified transition rules, and the MLWL kappa-dependent site counts.
+  Added byte-for-byte golden tests for each method with the standard code and with
+  genetic code 2. All tests, `cargo fmt` and `cargo clippy -D warnings` pass.

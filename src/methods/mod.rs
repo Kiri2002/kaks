@@ -1,5 +1,6 @@
 //! Ka/Ks estimation methods.
 
+mod li;
 mod ng86;
 
 use crate::constants::NA;
@@ -100,7 +101,10 @@ impl Method {
 
     /// Whether this method has been ported to Rust.
     pub fn is_implemented(self) -> bool {
-        matches!(self, Method::None | Method::Ng)
+        matches!(
+            self,
+            Method::None | Method::Ng | Method::Lwl | Method::Lpb | Method::Mlwl | Method::Mlpb
+        )
     }
 }
 
@@ -225,6 +229,7 @@ pub fn calculate(pair: &PairSeqs, method: Method, code: GeneticCode) -> Result<E
     match method {
         Method::None => Ok(ng86::none(pair, code)),
         Method::Ng => Ok(ng86::ng(pair, code)),
+        Method::Lwl | Method::Lpb | Method::Mlwl | Method::Mlpb => Ok(li::run(pair, code, method)),
         other => Err(Error::Unsupported(format!(
             "method {} is not implemented yet",
             other.name()
@@ -290,9 +295,13 @@ mod tests {
     }
 
     #[test]
-    fn implemented_methods_are_none_and_ng() {
+    fn implemented_methods() {
         assert!(Method::None.is_implemented());
         assert!(Method::Ng.is_implemented());
+        assert!(Method::Lwl.is_implemented());
+        assert!(Method::Lpb.is_implemented());
+        assert!(Method::Mlwl.is_implemented());
+        assert!(Method::Mlpb.is_implemented());
         assert!(!Method::Gy.is_implemented());
         assert!(!Method::Ma.is_implemented());
     }

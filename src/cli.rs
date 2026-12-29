@@ -200,7 +200,7 @@ where
         .collect();
     if !unsupported.is_empty() {
         return Err(Error::Unsupported(format!(
-            "method(s) {} not implemented yet; currently available: NONE, NG",
+            "method(s) {} not implemented yet; currently available: NONE, NG, LWL, LPB, MLWL, MLPB",
             unsupported.join(", ")
         )));
     }
@@ -327,16 +327,16 @@ pub fn help_text() -> String {
     help.push_str("Methods:\n");
     help.push_str("  NONE  in-house BIG method, NG without correction             [available]\n");
     help.push_str("  NG    Nei & Gojobori (1986) Mol Biol Evol                     [available]\n");
-    help.push_str("  LWL   Li, Wu & Luo (1985) Mol Biol Evol                       [planned]\n");
-    help.push_str("  LPB   Li (1993) J Mol Evol / Pamilo & Bianchi (1993)          [planned]\n");
-    help.push_str("  MLWL  Tzeng, Pan & Li (2004) Mol Biol Evol                    [planned]\n");
-    help.push_str("  MLPB  Tzeng, Pan & Li (2004) Mol Biol Evol                    [planned]\n");
+    help.push_str("  LWL   Li, Wu & Luo (1985) Mol Biol Evol                       [available]\n");
+    help.push_str("  LPB   Li (1993) J Mol Evol / Pamilo & Bianchi (1993)          [available]\n");
+    help.push_str("  MLWL  Tzeng, Pan & Li (2004) Mol Biol Evol                    [available]\n");
+    help.push_str("  MLPB  Tzeng, Pan & Li (2004) Mol Biol Evol                    [available]\n");
     help.push_str("  GY    Goldman & Yang (1994) Mol Biol Evol                     [planned]\n");
     help.push_str("  YN    Yang & Nielsen (2000) Mol Biol Evol                     [planned]\n");
     help.push_str("  MYN   Zhang, Li & Yu (2006) BMC Evol Biol                     [planned]\n");
     help.push_str("  MS    Zhang et al. (2006) model selection                     [planned]\n");
     help.push_str("  MA    Zhang et al. (2006) model averaging                     [planned]\n");
-    help.push_str("  ALL   all methods above except NONE\n\n");
+    help.push_str("  ALL   all methods above except NONE (needs every method available)\n\n");
 
     help.push_str("Genetic codes:\n");
     for id in 1..=33u8 {

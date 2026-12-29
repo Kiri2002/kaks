@@ -62,6 +62,26 @@ fn none_matches_cpp_reference() {
 }
 
 #[test]
+fn lwl_matches_cpp_reference() {
+    assert_golden("lwl", "LWL", "coding.lwl.kaks");
+}
+
+#[test]
+fn lpb_matches_cpp_reference() {
+    assert_golden("lpb", "LPB", "coding.lpb.kaks");
+}
+
+#[test]
+fn mlwl_matches_cpp_reference() {
+    assert_golden("mlwl", "MLWL", "coding.mlwl.kaks");
+}
+
+#[test]
+fn mlpb_matches_cpp_reference() {
+    assert_golden("mlpb", "MLPB", "coding.mlpb.kaks");
+}
+
+#[test]
 fn vertebrate_mitochondrial_code_matches_cpp_reference() {
     let output = temp_output("code2");
     let result = run_with_method_and_extra("NG", &output, &["-c", "2"]);
@@ -75,6 +95,32 @@ fn vertebrate_mitochondrial_code_matches_cpp_reference() {
         .expect("missing golden file for genetic code 2");
     let _ = fs::remove_file(&output);
     assert_eq!(actual, expected, "output differs from the C++ reference");
+}
+
+#[test]
+fn li_methods_with_mitochondrial_code_match_cpp_reference() {
+    for (method, golden_file) in [
+        ("LWL", "coding.code2.lwl.kaks"),
+        ("LPB", "coding.code2.lpb.kaks"),
+        ("MLWL", "coding.code2.mlwl.kaks"),
+        ("MLPB", "coding.code2.mlpb.kaks"),
+    ] {
+        let output = temp_output(&format!("code2-{}", method.to_ascii_lowercase()));
+        let result = run_with_method_and_extra(method, &output, &["-c", "2"]);
+        assert!(
+            result.status.success(),
+            "kaks failed for {method}: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let actual = fs::read_to_string(&output).expect("output file was not written");
+        let expected =
+            fs::read_to_string(data_path(golden_file)).expect("missing code-2 golden file");
+        let _ = fs::remove_file(&output);
+        assert_eq!(
+            actual, expected,
+            "{method} output differs from the C++ reference for genetic code 2"
+        );
+    }
 }
 
 #[test]
