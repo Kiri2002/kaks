@@ -1,5 +1,7 @@
 # kaks — Ka/Ks calculator in pure Rust
 
+[![CI](https://github.com/Kiri2002/kaks/actions/workflows/ci.yml/badge.svg)](https://github.com/Kiri2002/kaks/actions/workflows/ci.yml)
+
 A **pure-Rust** reimplementation of
 [KaKs_Calculator 3.0](https://ngdc.cncb.ac.cn/biocode/tools/BT000001), a command-line tool
 for calculating selective pressure (Ka, Ks and Ka/Ks) from pairwise coding-sequence
@@ -193,6 +195,12 @@ fn main() -> Result<(), kaks::Error> {
 }
 ```
 
+A complete runnable example is provided in `examples/library_usage.rs`:
+
+```sh
+cargo run --example library_usage -- examples/coding.axt
+```
+
 Core pieces exposed by the crate:
 
 - `axt` / `seq`: read AXT records and normalise a pair of aligned coding sequences.
@@ -222,6 +230,18 @@ The companion binaries are checked byte-for-byte against the C++ reference as we
 `examples/coding.axt`. `knks` is tested in coding-file, numeric-rate, and genetic-code-2
 modes, including its carried GY random state and non-coding GC accumulator.
 
+CI runs the formatting, lint, test, documentation, example-build, release-build, and
+crate-package checks on every push to `main` and on pull requests.
+
+Local checks:
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+```
+
 To regenerate golden output (requires the C++ reference checkout):
 
 ```sh
@@ -234,8 +254,11 @@ cd ../KaKs_Calculator-3.0/bin && make KaKs
 
 ## Roadmap
 
-1. Broaden crate docs, examples and continuous integration.
-2. Prepare crates.io metadata and a release.
+The porting, documentation, examples, CI, and crates.io metadata are complete. The crate
+is ready for publication; remaining release steps require maintainer credentials:
+
+1. Publish version 0.1.0 to crates.io.
+2. Tag releases and optionally provide prebuilt binaries.
 
 See [AGENT.md](AGENT.md) for the detailed porting plan and working rules.
 

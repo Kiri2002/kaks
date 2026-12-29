@@ -31,10 +31,15 @@ pub struct Sequence {
 /// Supported input alignment formats.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AlignmentFormat {
+    /// Clustal W alignment.
     Clustal,
+    /// PHYLIP sequential alignment.
     Phylip,
+    /// GCG MSF alignment.
     Msf,
+    /// NEXUS alignment.
     Nexus,
+    /// PIR alignment.
     Pir,
 }
 

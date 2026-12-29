@@ -1,3 +1,6 @@
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
+
 //! `kaks` is a pure-Rust port of KaKs_Calculator 3.0.
 //!
 //! It provides the four command-line tools of the original distribution (`kaks`,

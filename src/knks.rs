@@ -66,17 +66,24 @@ pub enum CodingSource {
 /// Options for a `knks` run.
 #[derive(Debug, Clone)]
 pub struct KnKsOptions {
+    /// Path to the non-coding AXT input.
     pub input_noncoding: PathBuf,
+    /// Source of the neutral mutation rate.
     pub coding: CodingSource,
+    /// Path to the non-coding results file.
     pub output_noncoding: PathBuf,
+    /// Optional path for the 22-column coding details.
     pub output_coding: Option<PathBuf>,
+    /// Genetic code used for filtering and coding calculations.
     pub genetic_code: GeneticCode,
 }
 
 /// Summary of a run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct KnKsReport {
+    /// Number of non-coding pairs written.
     pub written: usize,
+    /// Number of invalid pairs skipped.
     pub skipped: usize,
 }
 

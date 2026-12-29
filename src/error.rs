@@ -1,3 +1,5 @@
+//! Error types shared by the library and command-line tools.
+
 use std::fmt;
 use std::io;
 
@@ -8,7 +10,7 @@ pub enum Error {
     Io(io::Error),
     /// Malformed command-line arguments or sequence input.
     InvalidInput(String),
-    /// A method that has not been ported yet was requested.
+    /// A requested method or operation is unavailable.
     Unsupported(String),
 }
 

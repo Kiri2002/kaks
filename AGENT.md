@@ -115,11 +115,14 @@ start of every session and update it after each milestone.
 - [x] Restore `MA` as the default method
 - [x] `knks` binary (port of `KnKs`) for non-coding sequences
 - [x] `axtconvertor` and `conpairs` binaries (ports of `AXTConvertor` and `ConPairs`)
-- [ ] Rustdoc, library examples, CI, crates.io readiness
+- [x] Rustdoc, library examples, CI, crates.io readiness
+- [ ] Publish to crates.io and tag releases (requires maintainer credentials)
 
 ## Architecture
 
 ```text
+.github/workflows/ci.yml  GitHub Actions: format, lint, test, docs, package
+examples/library_usage.rs  runnable library API example
 src/
   lib.rs           re-exports the public API
   main.rs          `kaks` entry point; calls cli::run
@@ -274,7 +277,12 @@ src/
 cargo fmt --check
 cargo test
 cargo clippy --all-targets -- -D warnings   # if clippy is installed
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+cargo package --allow-dirty --locked
 ```
+
+CI runs these checks (with a clean tree for `cargo package --locked`) on every push to
+`main` and on pull requests.
 
 Golden-output regeneration (from inside this repository, with the C++ reference
 available at `../KaKs_Calculator-3.0`):
@@ -299,8 +307,8 @@ compares the Rust output byte-for-byte.
   pair; full combined reference outputs are in `tests/data/coding*.msma.*`. The test
   profile uses `opt-level = 2` to keep `cargo test` practical while retaining debug
   assertions.
-- Remaining work: Rustdoc, library examples, continuous integration and crates.io
-  readiness.
+- The crate metadata, docs, example, CI and package verification are in place for a
+  crates.io release. Publishing and tagged releases require maintainer credentials.
 
 ## Milestone log
 
@@ -354,3 +362,9 @@ compares the Rust output byte-for-byte.
   14-model fit per pair when MS and MA are both requested. Added MS/MA golden tests for
   both genetic codes on a single-pair fixture, full combined reference outputs, and an
   optimized test profile. All tests, `cargo fmt` and `cargo clippy -D warnings` pass.
+- **2026-12-29** — Completed documentation and release preparation: documented all
+  public items and enabled `#![warn(missing_docs)]` plus `#![forbid(unsafe_code)]`,
+  added the runnable `examples/library_usage.rs` example, crates.io metadata, a GitHub
+  Actions CI workflow covering formatting, linting, tests, docs, release builds and
+  package verification, and README CI/release documentation. The crate name `kaks` was
+  available on crates.io when checked; publication itself remains a maintainer step.
