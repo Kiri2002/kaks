@@ -94,7 +94,7 @@ start of every session and update it after each milestone.
 - [x] `LPB` (Li 1993 / Pamilo–Bianchi 1993)
 - [x] `MLWL` (modified LWL85)
 - [x] `MLPB` (modified LPB93)
-- [ ] `GY` (Goldman–Yang 1994, HKY model)
+- [x] `GY` (Goldman–Yang 1994, HKY model)
 - [ ] `YN` (Yang–Nielsen 2000)
 - [ ] `MYN` (modified YN, Zhang et al. 2006)
 - [ ] `MS` model selection and `MA` model averaging; `-d` details output
@@ -113,7 +113,10 @@ src/
   axt.rs           AXT record parser
   seq.rs           pair validation/filtering, PairSeqs, GC content
   genetic_code.rs  NCBI genetic code tables 1-33 and codon helpers
-  methods/         Estimate and method implementations (NG/NONE now)
+  methods/         Estimate and method implementations
+    ng86.rs        NONE, NG
+    li.rs          LWL, LPB, MLWL, MLPB
+    gy/            GY-HKY: model, optimizer (BFGS), eigen routines, code tables
   output.rs        22-column header and row formatting
   stats.rs         Fisher exact test, log-factorial, C++-compatible float formatting
   constants.rs     NA and SMALL_VALUE sentinels
@@ -154,6 +157,18 @@ src/
   cases. `MLWL` additionally uses kappa-dependent `S`/`N` formulas; `LPB`/`MLPB` use
   the LPB Ka/Ks formulas. Note the hardcoded Ile/Arg codon cases are independent of the
   selected genetic code, as in the reference.
+- **GY** (`GY94.cpp`): the command-line method is `GY-HKY` (Method column `GY-HKY`,
+  Model column `HKY`). It implements the HKY codon model with F3x4 frequency estimates,
+  a reversible codon rate matrix (`ncode` states: 61 for the standard code, 60 for
+  vertebrate mitochondrial), eigendecomposition, numeric gradients, BFGS optimisation
+  and a quadratic line search. The reference seeds a deterministic LCG
+  (`w_rndu = 123456757`), and the optimizer bounds/initial values must be kept identical
+  for byte-stable results. The GY code uses its own PAML-style 64-codon table, selected
+  by `NCBI_code - 1` and falling back to row 0 (universal) when that index exceeds 11;
+  codon-frequency presence flags still use the selected NCBI code. A codon that is a
+  stop only under the internal GY table is rejected with a clear error instead of
+  reproducing the C++ undefined behaviour. ML-Score is the negated minimised negative
+  log-likelihood; Akaike-Weight is NA; the Method column is `GY-HKY`.
 - **Fisher exact test** (`Base::fisher`): use the same log-factorial approximation and
   two-tailed summation as the C++ code.
 - **Method order**: results are emitted in the C++ dispatch order, not in the order
@@ -186,8 +201,7 @@ compares the Rust output byte-for-byte.
   upstream default is `MA`; change it back once `MS`/`MA` work.
 - `-d` currently writes a header-only details file; it will contain per-model details
   once `MS` is implemented.
-- ML methods and the Li-series methods are rejected as "not implemented" with an
-  explicit error.
+- `YN`, `MYN`, `MS` and `MA` are rejected as "not implemented" with an explicit error.
 - The crate has no dependencies yet; keep it that way unless a dependency clearly
   improves correctness or maintainability.
 
@@ -203,3 +217,8 @@ compares the Rust output byte-for-byte.
   the Tzeng et al. modified transition rules, and the MLWL kappa-dependent site counts.
   Added byte-for-byte golden tests for each method with the standard code and with
   genetic code 2. All tests, `cargo fmt` and `cargo clippy -D warnings` pass.
+- **2026-12-29** — Ported `GY` (Goldman–Yang 1994, HKY model) from `GY94.cpp`,
+  including the PAML-style genetic-code tables, pattern folding, F3x4 frequencies,
+  eigen-decomposition, deterministic RNG, BFGS optimizer and line search. Golden tests
+  for the standard code and genetic code 2 are byte-for-byte identical to the C++
+  reference. All tests, `cargo fmt` and `cargo clippy -D warnings` pass.

@@ -5,8 +5,9 @@
 //! methods, genetic code tables and output formats are credited to Zhang Zhang and
 //! colleagues: <https://ngdc.cncb.ac.cn/biocode/tools/BT000001>.
 //!
-//! The crate is in an early stage: the `NONE`, `NG` and Li-series (`LWL`, `LPB`, `MLWL`,
-//! `MLPB`) methods are implemented, and the remaining methods are being ported.
+//! The crate is in an early stage: the `NONE`, `NG`, Li-series (`LWL`, `LPB`, `MLWL`,
+//! `MLPB`) and `GY` (Goldman–Yang, HKY) methods are implemented, and the remaining
+//! methods are being ported.
 //!
 //! # Example
 //!

@@ -1,5 +1,6 @@
 //! Ka/Ks estimation methods.
 
+mod gy;
 mod li;
 mod ng86;
 
@@ -103,7 +104,13 @@ impl Method {
     pub fn is_implemented(self) -> bool {
         matches!(
             self,
-            Method::None | Method::Ng | Method::Lwl | Method::Lpb | Method::Mlwl | Method::Mlpb
+            Method::None
+                | Method::Ng
+                | Method::Lwl
+                | Method::Lpb
+                | Method::Mlwl
+                | Method::Mlpb
+                | Method::Gy
         )
     }
 }
@@ -230,6 +237,7 @@ pub fn calculate(pair: &PairSeqs, method: Method, code: GeneticCode) -> Result<E
         Method::None => Ok(ng86::none(pair, code)),
         Method::Ng => Ok(ng86::ng(pair, code)),
         Method::Lwl | Method::Lpb | Method::Mlwl | Method::Mlpb => Ok(li::run(pair, code, method)),
+        Method::Gy => gy::run(pair, code),
         other => Err(Error::Unsupported(format!(
             "method {} is not implemented yet",
             other.name()
@@ -302,7 +310,7 @@ mod tests {
         assert!(Method::Lpb.is_implemented());
         assert!(Method::Mlwl.is_implemented());
         assert!(Method::Mlpb.is_implemented());
-        assert!(!Method::Gy.is_implemented());
+        assert!(Method::Gy.is_implemented());
         assert!(!Method::Ma.is_implemented());
     }
 }

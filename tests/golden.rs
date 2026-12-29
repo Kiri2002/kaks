@@ -82,6 +82,11 @@ fn mlpb_matches_cpp_reference() {
 }
 
 #[test]
+fn gy_matches_cpp_reference() {
+    assert_golden("gy", "GY", "coding.gy.kaks");
+}
+
+#[test]
 fn vertebrate_mitochondrial_code_matches_cpp_reference() {
     let output = temp_output("code2");
     let result = run_with_method_and_extra("NG", &output, &["-c", "2"]);
@@ -98,12 +103,13 @@ fn vertebrate_mitochondrial_code_matches_cpp_reference() {
 }
 
 #[test]
-fn li_methods_with_mitochondrial_code_match_cpp_reference() {
+fn methods_with_mitochondrial_code_match_cpp_reference() {
     for (method, golden_file) in [
         ("LWL", "coding.code2.lwl.kaks"),
         ("LPB", "coding.code2.lpb.kaks"),
         ("MLWL", "coding.code2.mlwl.kaks"),
         ("MLPB", "coding.code2.mlpb.kaks"),
+        ("GY", "coding.code2.gy.kaks"),
     ] {
         let output = temp_output(&format!("code2-{}", method.to_ascii_lowercase()));
         let result = run_with_method_and_extra(method, &output, &["-c", "2"]);
@@ -149,7 +155,7 @@ fn default_method_temporarily_matches_ng() {
 #[test]
 fn unimplemented_method_fails_clearly() {
     let output = temp_output("unsupported");
-    let result = run_with_method("GY", &output);
+    let result = run_with_method("YN", &output);
     let _ = fs::remove_file(&output);
     assert!(!result.status.success());
     let stderr = String::from_utf8_lossy(&result.stderr);
