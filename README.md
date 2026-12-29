@@ -81,6 +81,24 @@ cargo build --release
 Requires a Rust toolchain (edition 2021). No external crates or system libraries are
 needed at present.
 
+## Prebuilt binaries
+
+The Release GitHub Actions workflow builds archives for:
+
+- Linux x86_64 (`x86_64-unknown-linux-gnu`)
+- Windows x86_64 (`x86_64-pc-windows-msvc`)
+- macOS Apple Silicon (`aarch64-apple-darwin`)
+
+Each archive contains the four binaries, `LICENSE`, `README.md`, and `CHANGELOG.md`;
+a `SHA256SUMS.txt` file is attached alongside the archives. Releases are created as
+drafts for review.
+
+Tags matching `v*` trigger the workflow. To rebuild an existing tag without moving it,
+push a trigger tag named `build-` followed by the release tag (for example
+`build-v0.1.1`); the workflow strips the prefix and builds the existing tag. The
+workflow can also be run from the Actions tab with a tag input. The macOS binaries are
+not code-signed or notarized.
+
 ## Command-line usage
 
 ```sh

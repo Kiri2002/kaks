@@ -126,6 +126,7 @@ start of every session and update it after each milestone.
 
 ```text
 .github/workflows/ci.yml  GitHub Actions: format, lint, test, docs, package
+.github/workflows/release.yml  cross-platform release builds and draft GitHub Releases
 examples/library_usage.rs  runnable library API example
 src/
   lib.rs           re-exports the public API
@@ -287,6 +288,13 @@ cargo package --allow-dirty --locked
 
 CI runs these checks (with a clean tree for `cargo package --locked`) on every push to
 `main` and on pull requests.
+
+The release workflow (`.github/workflows/release.yml`) is triggered by `v*` tags,
+`build-v*` tags (which build the existing `v*` tag after stripping `build-`), or
+`workflow_dispatch` with a tag input. It builds release archives for Linux x86_64,
+Windows x86_64 and Apple Silicon macOS, adds `SHA256SUMS.txt`, and creates a draft
+GitHub Release with the archives using the workflow `GITHUB_TOKEN` (`contents: write`).
+The archives contain the four binaries plus `LICENSE`, `README.md` and `CHANGELOG.md`.
 
 Golden-output regeneration (from inside this repository, with the C++ reference
 available at `../KaKs_Calculator-3.0`):
